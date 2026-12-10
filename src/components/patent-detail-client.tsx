@@ -199,7 +199,7 @@ export function PatentDetailClient({ detail, returnQuery }: PatentDetailClientPr
             {detail.patentNumbers[0] ? ` · US PATENT ${detail.patentNumbers[0]}` : ''}
           </p>
 
-          <h1 className="font-[family-name:var(--font-display)] text-[28px] sm:text-[36px] lg:text-[40px] font-bold leading-[1.08] tracking-[-0.03em] text-[var(--ink)] mb-5">
+          <h1 className="font-[family-name:var(--font-display)] text-[28px] sm:text-[36px] lg:text-[40px] font-bold leading-[1.08] tracking-[-0.03em] text-[var(--ink)] mb-5 break-words">
             {detail.title}
           </h1>
 
@@ -374,7 +374,7 @@ export function PatentDetailClient({ detail, returnQuery }: PatentDetailClientPr
         </article>
 
         {/* Sticky Right Patent Dossier Rail */}
-        <aside className="lg:sticky lg:top-20 space-y-4">
+        <aside className="min-w-0 lg:sticky lg:top-20 space-y-4">
           <div className="bg-[var(--surface)] border-[1.5px] border-[var(--ink)] p-5">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--red)] mb-2">
               Patent Dossier
@@ -418,14 +418,17 @@ export function PatentDetailClient({ detail, returnQuery }: PatentDetailClientPr
                     {detail.patentNumbers.map((num) => (
                       <a
                         key={num}
-                        href={`https://patents.google.com/patent/US${num}`}
+                        href={`https://patents.google.com/patent/US${encodeURIComponent(num)}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-mono font-semibold text-[var(--navy)] underline hover:text-[var(--red)]"
+                        className="font-mono font-semibold text-[var(--navy)] underline hover:text-[var(--red)] whitespace-nowrap"
                       >
-                        US {num} (Google Patents) ↗
+                        US {num} ↗
                       </a>
                     ))}
+                    <span className="font-mono text-[9.5px] text-[var(--muted)]">
+                      via Google Patents
+                    </span>
                   </dd>
                 </div>
               )}

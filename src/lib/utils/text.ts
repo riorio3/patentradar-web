@@ -32,10 +32,16 @@ function safeFromCodePoint(code: number, fallback: string): string {
 
 export function decodeHtmlEntities(input: string): string {
   if (!input) return '';
-  return input
-    .replace(/&#x([0-9a-fA-F]+);?/g, (match, hex) => safeFromCodePoint(parseInt(hex, 16), match))
-    .replace(/&#(\d+);?/g, (match, dec) => safeFromCodePoint(parseInt(dec, 10), match))
-    .replace(/&([a-zA-Z]+);/g, (match, name) => NAMED_ENTITIES[name.toLowerCase()] ?? match);
+  let current = input;
+  for (let pass = 0; pass < 3; pass++) {
+    const next = current
+      .replace(/&([a-zA-Z]+);/g, (match, name) => NAMED_ENTITIES[name.toLowerCase()] ?? match)
+      .replace(/&#x([0-9a-fA-F]+);?/g, (match, hex) => safeFromCodePoint(parseInt(hex, 16), match))
+      .replace(/&#(\d+);?/g, (match, dec) => safeFromCodePoint(parseInt(dec, 10), match));
+    if (next === current) break;
+    current = next;
+  }
+  return current;
 }
 
 export function cleanText(input: string): string {

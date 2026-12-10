@@ -6,6 +6,7 @@ export interface Patent {
   category: string;
   caseNumber: string;
   patentNumber?: string;
+  patentNumbers?: string[];
   imageURL?: string;
   center?: string;
   trl?: string;

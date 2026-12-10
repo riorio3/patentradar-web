@@ -302,7 +302,7 @@ export function CatalogClient({
             </button>
           </div>
 
-          <div className="flex gap-2.5">
+          <div className="grid grid-cols-1 sm:flex gap-2.5 min-w-0">
             <label htmlFor="center-select" className="sr-only">
               Filter by NASA research center
             </label>
@@ -310,7 +310,7 @@ export function CatalogClient({
               id="center-select"
               value={urlState.center}
               onChange={(e) => updateParams({ center: e.target.value, page: 1 })}
-              className="flex-1 sm:flex-none border-2 border-[var(--ink)] bg-[var(--surface)] px-3 h-11 font-mono text-xs text-[var(--ink)] focus:outline-none"
+              className="min-w-0 w-full sm:w-auto sm:max-w-[260px] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 h-11 font-mono text-xs text-[var(--ink)] focus:outline-none truncate"
             >
               <option value="all">Center: All ({result.centers.length})</option>
               {centerOptions.map((c) => (
@@ -327,7 +327,7 @@ export function CatalogClient({
               id="sort-select"
               value={urlState.sort}
               onChange={(e) => updateParams({ sort: e.target.value as CatalogSort, page: 1 })}
-              className="flex-1 sm:flex-none border-2 border-[var(--ink)] bg-[var(--surface)] px-3 h-11 font-mono text-xs text-[var(--ink)] focus:outline-none"
+              className="min-w-0 w-full sm:w-auto border-2 border-[var(--ink)] bg-[var(--surface)] px-3 h-11 font-mono text-xs text-[var(--ink)] focus:outline-none"
             >
               <option value="relevance">Sort: Relevance</option>
               <option value="trl">Sort: Highest TRL</option>

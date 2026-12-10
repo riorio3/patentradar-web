@@ -160,3 +160,42 @@ test('Important #7: mergePatentDetail detects FAA partner agency from /faa_tops/
   assert.equal(merged.center, 'FAA');
   assert.equal(merged.centerLabel, 'FAA (Partner Agency)');
 });
+
+test('Visual QA #1: decodeHtmlEntities unwraps double-encoded NASA&amp;#39s cleanly', () => {
+  assert.equal(
+    parsePatentDetail('<div class="abstract body-text">NASA&amp;#39s Langley Research Center</div>', 'LAR-TOPS-260').fullDescription,
+    "NASA's Langley Research Center"
+  );
+});
+
+test('Visual QA #4: semicolon-delimited NASA patent_number splits and deduplicates cleanly across cards and detail', () => {
+  const multi = normalizeElasticResult({
+    _id: 'MFS-TOPS-75',
+    _source: {
+      title: 'Novel, Solid-State Hybrid Ultracapacitor Battery',
+      abstract: 'Solid-state ultracapacitor.',
+      category: 'Power Generation and Storage',
+      client_record_id: 'MFS-TOPS-75',
+      center: 'MSFC',
+      patent_number: '10,325,724; 9745481; 10573464; 10573465; 10453621',
+    },
+  })!;
+  assert.equal(multi.patentNumber, '10325724');
+  const merged = mergePatentDetail(
+    'MFS-TOPS-75',
+    {
+      id: 'MFS-TOPS-75',
+      caseNumber: 'MFS-TOPS-75',
+      title: 'Novel, Solid-State Hybrid Ultracapacitor Battery',
+      fullDescription: 'Full prose.',
+      benefits: [],
+      applications: [],
+      images: [],
+      videos: [],
+      patentNumbers: ['10325724'],
+      relatedTechnologies: [],
+    },
+    multi
+  )!;
+  assert.deepEqual(merged.patentNumbers, ['10325724', '9745481', '10573464', '10573465', '10453621']);
+});

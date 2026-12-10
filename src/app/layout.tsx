@@ -76,10 +76,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="dns-prefetch" href="https://technology.nasa.gov" />
         <link rel="preconnect" href="https://technology.nasa.gov" crossOrigin="anonymous" />
       </head>
-      <body className="min-h-screen flex flex-col bg-[var(--paper)] text-[var(--ink)] font-sans antialiased">
+      <body className="min-h-screen flex flex-col overflow-x-clip bg-[var(--paper)] text-[var(--ink)] font-sans antialiased">
         <Providers>
           <SiteHeader />
-          <main className="flex-1">{children}</main>
+          <main className="flex-1 min-w-0">{children}</main>
           <SiteFooter />
         </Providers>
       </body>

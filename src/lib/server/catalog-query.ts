@@ -19,10 +19,15 @@ function parseTrlNumeric(trl: string | undefined): number | null {
   return Number.isFinite(n) && n >= 1 && n <= 9 ? n : null;
 }
 
-function normalizePatentNumber(raw: string | undefined): string | undefined {
-  if (!raw) return undefined;
-  const cleaned = cleanText(raw).replace(/,/g, '');
-  return cleaned || undefined;
+export function parsePatentNumbers(raw: string | undefined): string[] {
+  if (!raw) return [];
+  const cleaned = cleanText(raw);
+  if (!cleaned) return [];
+  const parts = cleaned
+    .split(/[;\n/|]+/)
+    .map((part) => part.replace(/^us\s*/i, '').replace(/,/g, '').trim())
+    .filter((part) => /^[A-Z]?\d{6,}[A-Z0-9]*$/i.test(part));
+  return [...new Set(parts)];
 }
 
 export function normalizeElasticResult(raw: ElasticSearchResult): CatalogPatent | null {
@@ -47,7 +52,8 @@ export function normalizeElasticResult(raw: ElasticSearchResult): CatalogPatent 
   const trlRaw = src.trl ? cleanText(String(src.trl)) : undefined;
   const trlNumeric = parseTrlNumeric(trlRaw);
   const trl = trlNumeric ? `TRL ${trlNumeric}` : trlRaw || undefined;
-  const patentNumber = normalizePatentNumber(src.patent_number);
+  const patentNumbers = parsePatentNumbers(src.patent_number);
+  const patentNumber = patentNumbers[0];
   const imageURL = normalizeNasaImageUrl(src.img1);
 
   return {
@@ -63,6 +69,7 @@ export function normalizeElasticResult(raw: ElasticSearchResult): CatalogPatent 
     centerLabel,
     isNasaCenter,
     patentNumber,
+    patentNumbers,
     trl,
     trlNumeric,
     imageURL,
@@ -78,7 +85,14 @@ function extractPatentQueryDigits(query: string): string | null {
 
 function scorePatent(patent: CatalogPatent, query: string, tokens: string[]): number {
   const caseLower = patent.caseNumber.toLowerCase();
-  const patentNumLower = (patent.patentNumber ?? '').toLowerCase();
+  const allPatentNums = (
+    patent.patentNumbers && patent.patentNumbers.length > 0
+      ? patent.patentNumbers
+      : patent.patentNumber
+        ? [patent.patentNumber]
+        : []
+  ).map((n) => n.toLowerCase());
+  const patentNumJoined = allPatentNums.join(' ');
   const titleLower = patent.title.toLowerCase();
   const catLower = patent.categoryLabel.toLowerCase();
   const centerLower = `${patent.center.toLowerCase()} ${patent.centerLabel.toLowerCase()}`;
@@ -86,12 +100,13 @@ function scorePatent(patent: CatalogPatent, query: string, tokens: string[]): nu
 
   // Direct formatted US patent lookup ("US 10325724", "US10325724", "10,325,724")
   const patentDigits = extractPatentQueryDigits(query);
-  if (patentDigits && patentNumLower) {
-    if (patentNumLower === patentDigits) return 1100;
-    if (patentNumLower.includes(patentDigits)) return 500;
+  if (patentDigits && allPatentNums.length > 0) {
+    if (allPatentNums.some((n) => n === patentDigits)) return 1100;
+    if (allPatentNums.some((n) => n.includes(patentDigits))) return 500;
   }
 
-  const haystack = `${caseLower} ${patentNumLower} ${patentNumLower ? `us${patentNumLower}` : ''} ${titleLower} ${catLower} ${centerLower} ${descLower}`;
+  const usPrefixed = allPatentNums.map((n) => `us${n}`).join(' ');
+  const haystack = `${caseLower} ${patentNumJoined} ${usPrefixed} ${titleLower} ${catLower} ${centerLower} ${descLower}`;
 
   for (const rawToken of tokens) {
     const cleanToken = rawToken.replace(/,/g, '');
@@ -105,7 +120,7 @@ function scorePatent(patent: CatalogPatent, query: string, tokens: string[]): nu
   else if (caseLower.startsWith(query)) score += 600;
   else if (caseLower.includes(query)) score += 400;
 
-  if (patentDigits && patentNumLower && patentNumLower.includes(patentDigits)) score += 320;
+  if (patentDigits && allPatentNums.some((n) => n.includes(patentDigits))) score += 320;
   if (titleLower.includes(query)) score += 240;
   if (catLower.includes(query) || centerLower.includes(query)) score += 110;
   if (descLower.includes(query)) score += 45;
@@ -113,7 +128,7 @@ function scorePatent(patent: CatalogPatent, query: string, tokens: string[]): nu
   for (const rawToken of tokens) {
     const cleanToken = rawToken.replace(/,/g, '');
     if (caseLower.includes(rawToken)) score += 120;
-    if (patentNumLower && cleanToken.length >= 4 && patentNumLower.includes(cleanToken)) {
+    if (cleanToken.length >= 4 && allPatentNums.some((n) => n.includes(cleanToken))) {
       score += 110;
     }
     if (titleLower.includes(rawToken)) score += 70;
@@ -346,11 +361,18 @@ export function mergePatentDetail(
   }
 
   const patentNumbers: string[] = [];
-  for (const num of scraped?.patentNumbers ?? []) {
-    if (num && !patentNumbers.includes(num)) patentNumbers.push(num);
-  }
-  if (catalogMatch?.patentNumber && !patentNumbers.includes(catalogMatch.patentNumber)) {
-    patentNumbers.push(catalogMatch.patentNumber);
+  const pushNums = (rawList: readonly string[]) => {
+    for (const raw of rawList) {
+      for (const num of parsePatentNumbers(raw)) {
+        if (!patentNumbers.includes(num)) patentNumbers.push(num);
+      }
+    }
+  };
+  pushNums(scraped?.patentNumbers ?? []);
+  if (catalogMatch?.patentNumbers?.length) {
+    pushNums(catalogMatch.patentNumbers);
+  } else if (catalogMatch?.patentNumber) {
+    pushNums([catalogMatch.patentNumber]);
   }
 
   const isFaaFromImages =
