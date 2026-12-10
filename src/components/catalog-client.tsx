@@ -281,8 +281,8 @@ export function CatalogClient({
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search technologies, US patents, or case ID (e.g. MFS-TOPS-75, lidar)..."
-              className="flex-1 min-w-0 bg-transparent px-3.5 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]/70 focus:outline-none"
+              placeholder="Search patents, US #, or case ID…"
+              className="flex-1 min-w-0 bg-transparent px-3 sm:px-3.5 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]/70 focus:outline-none"
             />
             {searchInput && (
               <button
@@ -296,7 +296,7 @@ export function CatalogClient({
             )}
             <button
               type="submit"
-              className="bg-[var(--red)] hover:bg-[var(--red-hover)] text-white px-5 self-stretch font-mono text-xs font-semibold uppercase tracking-[0.06em] transition-colors shrink-0"
+              className="bg-[var(--red)] hover:bg-[var(--red-hover)] text-white px-4 sm:px-5 self-stretch font-mono text-xs font-semibold uppercase tracking-[0.06em] transition-colors shrink-0"
             >
               Search
             </button>
@@ -306,72 +306,112 @@ export function CatalogClient({
             <label htmlFor="center-select" className="sr-only">
               Filter by NASA research center
             </label>
-            <select
-              id="center-select"
-              value={urlState.center}
-              onChange={(e) => updateParams({ center: e.target.value, page: 1 })}
-              className="min-w-0 w-full sm:w-auto sm:max-w-[260px] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 h-11 font-mono text-xs text-[var(--ink)] focus:outline-none truncate"
-            >
-              <option value="all">Center: All ({result.centers.length})</option>
-              {centerOptions.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.code} · {c.label} ({c.count})
+            <div className="relative min-w-0 w-full sm:w-auto">
+              <select
+                id="center-select"
+                value={urlState.center}
+                onChange={(e) => updateParams({ center: e.target.value, page: 1 })}
+                className="appearance-none min-w-0 w-full sm:w-auto sm:max-w-[280px] border-2 border-[var(--ink)] bg-[var(--surface)] pl-3 pr-9 h-11 font-mono text-xs text-[var(--ink)] focus:outline-none truncate cursor-pointer"
+              >
+                <option value="all">
+                  {result.centers.length > result.nasaCenterCount
+                    ? `All Centers & Partners (${result.centers.length})`
+                    : `Center: All (${result.centers.length})`}
                 </option>
-              ))}
-            </select>
+                {centerOptions.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} · {c.label} ({c.count})
+                  </option>
+                ))}
+              </select>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 12 12"
+                width={12}
+                height={12}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="square"
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ink)]"
+              >
+                <path d="M2.5 4.5 6 8l3.5-3.5" />
+              </svg>
+            </div>
 
             <label htmlFor="sort-select" className="sr-only">
               Sort patents
             </label>
-            <select
-              id="sort-select"
-              value={urlState.sort}
-              onChange={(e) => updateParams({ sort: e.target.value as CatalogSort, page: 1 })}
-              className="min-w-0 w-full sm:w-auto border-2 border-[var(--ink)] bg-[var(--surface)] px-3 h-11 font-mono text-xs text-[var(--ink)] focus:outline-none"
-            >
-              <option value="relevance">Sort: Relevance</option>
-              <option value="trl">Sort: Highest TRL</option>
-              <option value="case">Sort: Case ID</option>
-              <option value="title">Sort: Title A–Z</option>
-            </select>
+            <div className="relative min-w-0 w-full sm:w-auto">
+              <select
+                id="sort-select"
+                value={urlState.sort}
+                onChange={(e) => updateParams({ sort: e.target.value as CatalogSort, page: 1 })}
+                className="appearance-none min-w-0 w-full sm:w-auto border-2 border-[var(--ink)] bg-[var(--surface)] pl-3 pr-9 h-11 font-mono text-xs text-[var(--ink)] focus:outline-none cursor-pointer"
+              >
+                <option value="relevance">Sort: Relevance</option>
+                <option value="trl">Sort: Highest TRL</option>
+                <option value="case">Sort: Case ID</option>
+                <option value="title">Sort: Title A–Z</option>
+              </select>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 12 12"
+                width={12}
+                height={12}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="square"
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ink)]"
+              >
+                <path d="M2.5 4.5 6 8l3.5-3.5" />
+              </svg>
+            </div>
           </div>
         </form>
 
-        {/* Category Pills: horizontal scroll on mobile; wrapped on md+ (zero clipped pills!) */}
-        <div
-          role="region"
-          aria-label="Filter by technology category"
-          className="flex md:flex-wrap gap-1.5 overflow-x-auto md:overflow-visible pb-1 md:pb-0 scrollbar-none"
-        >
-          {CATEGORIES.map((cat) => {
-            const count = result.categoryCounts[cat.key] ?? 0;
-            const isActive = urlState.category === cat.key;
-            const isDimmed = !isActive && count === 0;
-            return (
-              <button
-                key={cat.key}
-                ref={isActive ? activePillRef : undefined}
-                type="button"
-                onClick={() => updateParams({ category: cat.key, page: 1 })}
-                className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 border font-[family-name:var(--font-display)] text-[12.5px] font-medium transition-colors ${
-                  isActive
-                    ? 'bg-[var(--ink)] text-white border-[var(--ink)]'
-                    : isDimmed
-                      ? 'bg-[var(--surface)] text-[var(--muted)] border-[var(--rule)] opacity-45 hover:opacity-80'
-                      : 'bg-[var(--surface)] text-[var(--ink)] border-[var(--rule)] hover:border-[var(--ink)]'
-                }`}
-              >
-                <span>{cat.label}</span>
-                <span
-                  className={`font-mono text-[10.5px] ${
-                    isActive ? 'text-[#D4CEC0]' : 'text-[var(--muted)]'
+        {/* Category Pills: edge-to-edge horizontal scroll with fade cue on mobile; wrapped on md+ */}
+        <div className="relative -mx-4 sm:-mx-7 md:mx-0">
+          <div
+            role="region"
+            aria-label="Filter by technology category"
+            className="flex md:flex-wrap gap-1.5 overflow-x-auto md:overflow-visible px-4 pr-10 sm:px-7 sm:pr-12 md:px-0 pb-1 md:pb-0 scrollbar-none"
+          >
+            {CATEGORIES.map((cat) => {
+              const count = result.categoryCounts[cat.key] ?? 0;
+              const isActive = urlState.category === cat.key;
+              const isDimmed = !isActive && count === 0;
+              return (
+                <button
+                  key={cat.key}
+                  ref={isActive ? activePillRef : undefined}
+                  type="button"
+                  onClick={() => updateParams({ category: cat.key, page: 1 })}
+                  className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 border font-[family-name:var(--font-display)] text-[12.5px] font-medium transition-colors ${
+                    isActive
+                      ? 'bg-[var(--ink)] text-white border-[var(--ink)]'
+                      : isDimmed
+                        ? 'bg-[var(--surface)] text-[var(--muted)] border-[var(--rule)] opacity-45 hover:opacity-80'
+                        : 'bg-[var(--surface)] text-[var(--ink)] border-[var(--rule)] hover:border-[var(--ink)]'
                   }`}
                 >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
+                  <span>{cat.label}</span>
+                  <span
+                    className={`font-mono text-[10.5px] ${
+                      isActive ? 'text-[#D4CEC0]' : 'text-[var(--muted)]'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div
+            aria-hidden="true"
+            className="md:hidden pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[var(--paper)] via-[var(--paper)]/80 to-transparent"
+          />
         </div>
       </section>
 

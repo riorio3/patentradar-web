@@ -281,7 +281,7 @@ export function SolveClient() {
               type="button"
               onClick={connectInlineKey}
               disabled={!inlineKey.trim()}
-              className="bg-[var(--ink)] hover:bg-[#262A30] text-white px-4 py-2 font-mono text-xs font-semibold uppercase tracking-[0.05em] disabled:opacity-40"
+              className="bg-[var(--ink)] hover:bg-[#262A30] text-white px-4 py-2 font-mono text-xs font-semibold uppercase tracking-[0.05em] border-[1.5px] border-[var(--ink)] transition-colors disabled:opacity-100 disabled:bg-[var(--mat)] disabled:text-[var(--muted)] disabled:border-[var(--rule)] disabled:hover:bg-[var(--mat)] disabled:cursor-not-allowed"
             >
               Connect Key
             </button>
@@ -375,7 +375,7 @@ export function SolveClient() {
           type="button"
           onClick={runSearch}
           disabled={!problemInput.trim() || isSearching || !hasKey}
-          className="w-full bg-[var(--red)] hover:bg-[var(--red-hover)] text-white py-3 px-4 font-mono text-xs font-semibold uppercase tracking-[0.06em] transition-colors disabled:opacity-40"
+          className="w-full bg-[var(--red)] hover:bg-[var(--red-hover)] text-white py-3 px-4 font-mono text-xs font-semibold uppercase tracking-[0.06em] border border-[var(--red)] transition-colors disabled:opacity-100 disabled:bg-[var(--mat)] disabled:text-[var(--muted)] disabled:border-[var(--rule)] disabled:hover:bg-[var(--mat)] disabled:cursor-not-allowed"
         >
           {isSearching
             ? phase
