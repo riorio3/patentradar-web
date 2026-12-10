@@ -1,35 +1,67 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import { Space_Grotesk, Inter, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
 import { Providers } from '@/components/providers';
-import { Navigation } from '@/components/navigation';
+import { SiteHeader } from '@/components/site-header';
+import { SiteFooter } from '@/components/site-footer';
 
-const inter = Inter({ variable: '--font-inter', subsets: ['latin'] });
+const spaceGrotesk = Space_Grotesk({
+  variable: '--font-space-grotesk',
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+});
+
+const inter = Inter({
+  variable: '--font-inter',
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+});
+
+const ibmPlexMono = IBM_Plex_Mono({
+  variable: '--font-ibm-plex-mono',
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+});
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#0a0f1a',
+  themeColor: '#F5F2EA',
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://patentradar.app'),
   title: {
-    default: 'PatentRadar - Discover NASA Patents',
+    default: 'PatentRadar — NASA Open Patent Archive',
     template: '%s | PatentRadar',
   },
-  description: 'Browse, search, and analyze 600+ NASA patents available for licensing. AI-powered business analysis for technology commercialization.',
-  keywords: ['NASA patents', 'technology transfer', 'patent licensing', 'NASA technology', 'business analysis'],
+  description:
+    'Browse, search, and license 600+ real NASA patents across 10 research centers, including free 3-year licenses through Startup NASA.',
+  keywords: [
+    'NASA patents',
+    'Startup NASA',
+    'technology transfer',
+    'patent licensing',
+    'NASA T2',
+    'aerospace patents',
+  ],
+  alternates: {
+    canonical: '/',
+  },
   openGraph: {
-    title: 'PatentRadar - Discover NASA Patents',
-    description: 'Browse, search, and analyze 600+ NASA patents available for licensing.',
+    title: 'PatentRadar — NASA Open Patent Archive',
+    description:
+      'Browse, search, and license 600+ real NASA patents across 10 research centers.',
     type: 'website',
     siteName: 'PatentRadar',
+    url: 'https://patentradar.app',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'PatentRadar - Discover NASA Patents',
-    description: 'Browse, search, and analyze 600+ NASA patents available for licensing.',
+    title: 'PatentRadar — NASA Open Patent Archive',
+    description:
+      'Browse, search, and license 600+ real NASA patents across 10 research centers.',
   },
   robots: {
     index: true,
@@ -39,17 +71,16 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={`${spaceGrotesk.variable} ${inter.variable} ${ibmPlexMono.variable}`}>
       <head>
         <link rel="dns-prefetch" href="https://technology.nasa.gov" />
         <link rel="preconnect" href="https://technology.nasa.gov" crossOrigin="anonymous" />
       </head>
-      <body className={`${inter.variable} font-sans antialiased bg-[var(--background)] text-[var(--foreground)] min-h-screen`}>
+      <body className="min-h-screen flex flex-col bg-[var(--paper)] text-[var(--ink)] font-sans antialiased">
         <Providers>
-          <Navigation />
-          <main className="pb-20 md:pb-0 md:pl-16 lg:pl-60">
-            {children}
-          </main>
+          <SiteHeader />
+          <main className="flex-1">{children}</main>
+          <SiteFooter />
         </Providers>
       </body>
     </html>

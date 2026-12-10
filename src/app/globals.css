@@ -1,89 +1,114 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0a0f1a;
-  --foreground: #e8edf5;
-  --surface: #111827;
-  --surface-hover: #1a2236;
-  --border: #1e293b;
-  --border-hover: #334155;
-  --accent: #3b82f6;
-  --accent-hover: #60a5fa;
-  --muted: #64748b;
+  --paper: #F5F2EA;
+  --surface: #FFFFFF;
+  --mat: #ECE7DC;
+  --mat-deep: #E2DCCE;
+  --ink: #111315;
+  --ink-soft: #2A2D31;
+  --muted: #5C584F;
+  --rule: #D4CEC0;
+  --rule-strong: #111315;
+  --red: #E03E1A;
+  --red-hover: #C23212;
+  --navy: #1B3B63;
+  --green-ink: #14532D;
+  --green-bg: #E5F3E9;
+  --amber-bg: #FEF6E4;
+  --amber-ink: #8A4B08;
+  --amber-border: #D99B26;
+
+  /* Compatibility aliases */
+  --background: #F5F2EA;
+  --foreground: #111315;
+  --border: #D4CEC0;
+  --border-hover: #111315;
+  --accent: #E03E1A;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-mat: var(--mat);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-vermilion: var(--red);
+  --color-navy: var(--navy);
+  --font-display: var(--font-space-grotesk), "Space Grotesk", sans-serif;
+  --font-sans: var(--font-inter), "Inter", -apple-system, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), "IBM Plex Mono", ui-monospace, monospace;
 }
 
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Custom scrollbar */
+/* Archival scrollbars */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 7px;
+  height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: var(--paper);
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
-  border-radius: 99px;
+  background: #C7C0B0;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #8E8777;
 }
 
-/* Hide scrollbar for category pills */
-.scrollbar-none::-webkit-scrollbar { display: none; }
-.scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
 
-/* Skeleton pulse */
+/* Warm paper skeleton pulse */
 @keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-.skeleton {
-  background: linear-gradient(90deg, #1e293b 25%, #263348 50%, #1e293b 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.5s ease-in-out infinite;
-  border-radius: 8px;
-}
-
-/* Subtle card glow on hover */
-.card-glow {
-  transition: box-shadow 0.3s ease, border-color 0.3s ease, transform 0.2s ease;
-}
-.card-glow:hover {
-  box-shadow: 0 4px 24px -4px rgba(59, 130, 246, 0.08);
-  transform: translateY(-1px);
-}
-
-/* Glass surface */
-.glass {
-  background: rgba(17, 24, 39, 0.92);
-}
-@supports (backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px)) {
-  .glass {
-    background: rgba(17, 24, 39, 0.7);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
   }
 }
+.skeleton {
+  background: linear-gradient(90deg, #ECE7DC 25%, #F8F6F0 50%, #ECE7DC 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
 
-/* Safe area for devices with home indicator */
+/* Blueprint grid texture for compact photo-less fallback plates */
+.blueprint-grid {
+  background-color: var(--surface);
+  background-image:
+    linear-gradient(to right, rgba(27, 59, 99, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(27, 59, 99, 0.06) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Safe area for mobile devices with home indicator */
 .safe-area-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* Respect reduced motion preference */
 @media (prefers-reduced-motion: reduce) {
-  .skeleton { animation: none; }
-  .card-glow { transition: none; }
-  .card-glow:hover { transform: none; }
-  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  .skeleton {
+    animation: none;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
