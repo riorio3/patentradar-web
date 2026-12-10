@@ -43,8 +43,8 @@ export function SiteHeader() {
             className="flex items-center gap-2.5 group shrink-0"
             aria-label="PatentRadar Home"
           >
-            <span className="w-7 h-7 md:w-8 md:h-8 bg-[var(--red)] text-white grid place-items-center shrink-0 transition-transform group-hover:scale-[1.03]">
-              <ReticleLogoIcon size={17} />
+            <span className="w-7 h-7 md:w-8 md:h-8 bg-[var(--red)] text-white rounded-[5px] overflow-hidden grid place-items-center shrink-0 transition-transform group-hover:scale-[1.03]">
+              <ReticleLogoIcon size={32} className="w-full h-full" />
             </span>
             <span className="font-[family-name:var(--font-display)] font-bold text-[15px] md:text-[17px] tracking-[0.04em] uppercase text-[var(--ink)]">
               PatentRadar

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none">
+  <defs>
+    <linearGradient id="pr-sweep" x1="16" y1="6.4" x2="24.7" y2="12.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.38"/>
+    </linearGradient>
+  </defs>
+  <!-- Mission Spec NASA Vermilion tile -->
+  <rect width="32" height="32" rx="5.5" fill="#E03E1A"/>
+  <!-- 12:00 to 2:10 clockwise radar phosphor sweep -->
+  <path d="M16 16 L16 6.4 A9.6 9.6 0 0 1 24.7 11.94 Z" fill="url(#pr-sweep)"/>
+  <!-- Bold outer calibrated reticle ring -->
+  <circle cx="16" cy="16" r="9.6" stroke="#FFFFFF" stroke-width="2"/>
+  <!-- Apollo-style cardinal calibration ticks (butt caps, 3.4-unit / 10.6% clean margin) -->
+  <path d="M16 3.4V7.8 M16 24.2V28.6 M3.4 16H7.8 M24.2 16H28.6" stroke="#FFFFFF" stroke-width="2" stroke-linecap="butt"/>
+  <!-- Leading radar sweep beam at 2:10 (25 deg above East) -->
+  <line x1="16" y1="16" x2="24.7" y2="11.94" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Locked patent target blip centered in open sweep space -->
+  <circle cx="18.4" cy="10.61" r="1.4" fill="#FFFFFF"/>
+  <!-- Mission Spec Carbon Ink optical hub -->
+  <circle cx="16" cy="16" r="3" fill="#FFFFFF"/>
+  <circle cx="16" cy="16" r="1.85" fill="#111315"/>
+</svg>

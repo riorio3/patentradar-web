@@ -20,26 +20,30 @@ function svg(props: IconProps, d: string, viewBox = '0 0 24 24') {
   );
 }
 
-// Brand mark (Mission Spec orbital reticle)
+// Brand mark (Mission Spec orbital radar reticle with sweep & locked blip)
 export function ReticleLogoIcon(p: IconProps = {}) {
   const s = p.size ?? 18;
   return (
     <svg
       width={s}
       height={s}
-      viewBox="0 0 24 24"
+      viewBox="0 0 32 32"
       fill="none"
-      stroke="currentColor"
-      strokeWidth={2.2}
       className={p.className}
       aria-hidden="true"
     >
-      <circle cx="12" cy="12" r="9" />
-      <circle cx="12" cy="12" r="3.2" />
-      <line x1="12" y1="2" x2="12" y2="6" />
-      <line x1="12" y1="18" x2="12" y2="22" />
-      <line x1="2" y1="12" x2="6" y2="12" />
-      <line x1="18" y1="12" x2="22" y2="12" />
+      <path d="M16 16 L16 6.4 A9.6 9.6 0 0 1 24.7 11.94 Z" fill="currentColor" fillOpacity="0.26" />
+      <circle cx="16" cy="16" r="9.6" stroke="currentColor" strokeWidth="2" />
+      <path
+        d="M16 3.4V7.8 M16 24.2V28.6 M3.4 16H7.8 M24.2 16H28.6"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="butt"
+      />
+      <line x1="16" y1="16" x2="24.7" y2="11.94" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="18.4" cy="10.61" r="1.4" fill="currentColor" />
+      <circle cx="16" cy="16" r="3" fill="currentColor" />
+      <circle cx="16" cy="16" r="1.85" fill="#111315" />
     </svg>
   );
 }

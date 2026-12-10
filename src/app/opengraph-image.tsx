@@ -33,18 +33,24 @@ export default function OpenGraphImage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
             <div
               style={{
-                width: '48px',
-                height: '48px',
+                width: '52px',
+                height: '52px',
                 background: '#E03E1A',
-                color: '#FFFFFF',
+                borderRadius: '8px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontSize: '20px',
-                fontWeight: 700,
               }}
             >
-              PR
+              <svg width="52" height="52" viewBox="0 0 32 32" fill="none">
+                <path d="M16 16 L16 6.4 A9.6 9.6 0 0 1 24.7 11.94 Z" fill="rgba(255,255,255,0.26)" />
+                <circle cx="16" cy="16" r="9.6" stroke="#FFFFFF" strokeWidth="2" />
+                <path d="M16 3.4V7.8 M16 24.2V28.6 M3.4 16H7.8 M24.2 16H28.6" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="butt" />
+                <line x1="16" y1="16" x2="24.7" y2="11.94" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" />
+                <circle cx="18.4" cy="10.61" r="1.4" fill="#FFFFFF" />
+                <circle cx="16" cy="16" r="3" fill="#FFFFFF" />
+                <circle cx="16" cy="16" r="1.85" fill="#111315" />
+              </svg>
             </div>
             <span style={{ fontSize: '28px', fontWeight: 700, letterSpacing: '0.06em' }}>
               PATENTRADAR
