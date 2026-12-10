@@ -5,7 +5,10 @@ export async function POST(req: NextRequest) {
     const { prompt, apiKey } = await req.json();
 
     if (!apiKey || typeof apiKey !== 'string' || !apiKey.startsWith('sk-ant-')) {
-      return NextResponse.json({ error: 'Please add a valid Claude API key in Settings' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Please add a valid Claude API key in the AI Key menu' },
+        { status: 400 }
+      );
     }
 
     if (!prompt || typeof prompt !== 'string' || prompt.length > 50000) {

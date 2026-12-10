@@ -1,0 +1,276 @@
+import type {
+  CatalogPatent,
+  CatalogQueryParams,
+  CatalogQueryResult,
+  CatalogSort,
+  CenterFacet,
+  ElasticSearchResult,
+  EnrichedPatentDetail,
+  PatentDetail,
+} from '../../types/index.ts';
+import { CATEGORIES, resolveCategory, resolveCenter } from '../utils/categories.ts';
+import { cleanText, makeExcerpt, normalizeNasaImageUrl } from '../utils/text.ts';
+
+function parseTrlNumeric(trl: string | undefined): number | null {
+  if (!trl) return null;
+  const match = trl.match(/\d+/);
+  if (!match) return null;
+  const n = Number(match[0]);
+  return Number.isFinite(n) && n >= 1 && n <= 9 ? n : null;
+}
+
+function normalizePatentNumber(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = cleanText(raw).replace(/,/g, '');
+  return cleaned || undefined;
+}
+
+export function normalizeElasticResult(raw: ElasticSearchResult): CatalogPatent | null {
+  const src = raw._source;
+  if (!src?.title) return null;
+
+  const title = cleanText(String(src.title));
+  if (!title) return null;
+
+  const caseNumber = cleanText(String(src.client_record_id ?? raw._id ?? '')).trim();
+  if (!caseNumber) return null;
+
+  const abstractClean = cleanText(String(src.abstract ?? ''));
+  const techDescClean = cleanText(String(src.tech_desc ?? ''));
+  let description = abstractClean;
+  if (techDescClean && !abstractClean.includes(techDescClean.slice(0, 50))) {
+    description = description ? `${description}\n\n${techDescClean}` : techDescClean;
+  }
+
+  const { key: categoryKey, label: categoryLabel } = resolveCategory(src.category);
+  const { code: center, label: centerLabel, isNasaCenter } = resolveCenter(src.center);
+  const trlRaw = src.trl ? cleanText(String(src.trl)) : undefined;
+  const trlNumeric = parseTrlNumeric(trlRaw);
+  const trl = trlNumeric ? `TRL ${trlNumeric}` : trlRaw || undefined;
+  const patentNumber = normalizePatentNumber(src.patent_number);
+  const imageURL = normalizeNasaImageUrl(src.img1);
+
+  return {
+    id: raw._id || caseNumber,
+    caseNumber,
+    title,
+    description,
+    excerpt: makeExcerpt(description || title, 180),
+    category: categoryLabel,
+    categoryKey,
+    categoryLabel,
+    center,
+    centerLabel,
+    isNasaCenter,
+    patentNumber,
+    trl,
+    trlNumeric,
+    imageURL,
+  };
+}
+
+function scorePatent(patent: CatalogPatent, query: string, tokens: string[]): number {
+  const caseLower = patent.caseNumber.toLowerCase();
+  const patentNumLower = (patent.patentNumber ?? '').toLowerCase();
+  const titleLower = patent.title.toLowerCase();
+  const catLower = patent.categoryLabel.toLowerCase();
+  const centerLower = `${patent.center.toLowerCase()} ${patent.centerLabel.toLowerCase()}`;
+  const descLower = patent.description.toLowerCase();
+  const haystack = `${caseLower} ${patentNumLower} ${titleLower} ${catLower} ${centerLower} ${descLower}`;
+
+  for (const token of tokens) {
+    if (!haystack.includes(token)) return 0;
+  }
+
+  let score = 0;
+  if (caseLower === query) score += 1000;
+  else if (caseLower.startsWith(query)) score += 600;
+  else if (caseLower.includes(query)) score += 400;
+
+  if (patentNumLower && patentNumLower.includes(query.replace(/^us\s*/i, ''))) score += 320;
+  if (titleLower.includes(query)) score += 240;
+  if (catLower.includes(query) || centerLower.includes(query)) score += 110;
+  if (descLower.includes(query)) score += 45;
+
+  for (const token of tokens) {
+    if (caseLower.includes(token)) score += 120;
+    if (titleLower.includes(token)) score += 70;
+    if (catLower.includes(token) || centerLower.includes(token)) score += 30;
+    if (descLower.includes(token)) score += 10;
+  }
+
+  return score;
+}
+
+function normalizeSort(sort: string | undefined): CatalogSort {
+  if (sort === 'case' || sort === 'trl' || sort === 'title' || sort === 'relevance') return sort;
+  return 'relevance';
+}
+
+export function queryCatalog(
+  patents: readonly CatalogPatent[],
+  params: CatalogQueryParams = {}
+): CatalogQueryResult {
+  const q = (params.q ?? '').trim().toLowerCase();
+  const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+  const activeCategory = (params.category ?? 'all').trim().toLowerCase() || 'all';
+  const activeCenter = (params.center ?? 'all').trim().toLowerCase() || 'all';
+  const sort = normalizeSort(params.sort);
+  const pageSize = Math.min(Math.max(1, Number(params.pageSize) || 24), 100);
+
+  // 1. Apply query scoring first
+  const scored: Array<{ patent: CatalogPatent; score: number }> = [];
+  for (const patent of patents) {
+    if (!q) {
+      scored.push({ patent, score: 0 });
+    } else {
+      const score = scorePatent(patent, q, tokens);
+      if (score > 0) scored.push({ patent, score });
+    }
+  }
+
+  // 2. Cross-faceted category counts (respect active q + center, ignore category)
+  const categoryCounts: Record<string, number> = { all: 0 };
+  for (const cat of CATEGORIES) {
+    if (cat.key !== 'all') categoryCounts[cat.key] = 0;
+  }
+  for (const { patent } of scored) {
+    const matchesCenter =
+      activeCenter === 'all' || patent.center.toLowerCase() === activeCenter;
+    if (!matchesCenter) continue;
+    categoryCounts.all += 1;
+    categoryCounts[patent.categoryKey] = (categoryCounts[patent.categoryKey] ?? 0) + 1;
+  }
+
+  // 3. Cross-faceted center counts (respect active q + category, ignore center)
+  const centerMap = new Map<string, CenterFacet>();
+  for (const { patent } of scored) {
+    const matchesCategory =
+      activeCategory === 'all' || patent.categoryKey === activeCategory;
+    if (!matchesCategory) continue;
+    const existing = centerMap.get(patent.center);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      centerMap.set(patent.center, {
+        code: patent.center,
+        label: patent.centerLabel,
+        isNasaCenter: patent.isNasaCenter,
+        count: 1,
+      });
+    }
+  }
+  const centers = Array.from(centerMap.values()).sort(
+    (a, b) => b.count - a.count || a.code.localeCompare(b.code)
+  );
+
+  // 4. Final combined filter (q + category + center)
+  const matching = scored.filter(({ patent }) => {
+    const matchesCategory =
+      activeCategory === 'all' || patent.categoryKey === activeCategory;
+    const matchesCenter =
+      activeCenter === 'all' || patent.center.toLowerCase() === activeCenter;
+    return matchesCategory && matchesCenter;
+  });
+
+  // 5. Sort
+  matching.sort((a, b) => {
+    if (sort === 'case') return a.patent.caseNumber.localeCompare(b.patent.caseNumber);
+    if (sort === 'title') return a.patent.title.localeCompare(b.patent.title);
+    if (sort === 'trl') {
+      const aTrl = a.patent.trlNumeric ?? -1;
+      const bTrl = b.patent.trlNumeric ?? -1;
+      if (bTrl !== aTrl) return bTrl - aTrl;
+      return a.patent.title.localeCompare(b.patent.title);
+    }
+    // relevance (when q active, highest score first; otherwise prefer entries with photos then title)
+    if (q && b.score !== a.score) return b.score - a.score;
+    const aPhoto = a.patent.imageURL ? 1 : 0;
+    const bPhoto = b.patent.imageURL ? 1 : 0;
+    if (!q && bPhoto !== aPhoto) return bPhoto - aPhoto;
+    return a.patent.title.localeCompare(b.patent.title);
+  });
+
+  const total = matching.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const rawPage = Number(params.page) || 1;
+  const page = Math.min(Math.max(1, Math.floor(rawPage)), totalPages);
+  const start = (page - 1) * pageSize;
+  const items = matching.slice(start, start + pageSize).map((m) => m.patent);
+
+  const nasaCenterCodes = new Set(
+    patents.filter((p) => p.isNasaCenter).map((p) => p.center)
+  );
+
+  return {
+    items,
+    total,
+    catalogTotal: patents.length,
+    nasaCenterCount: nasaCenterCodes.size,
+    page,
+    pageSize,
+    totalPages,
+    categoryCounts,
+    centers,
+  };
+}
+
+export function mergePatentDetail(
+  caseNumber: string,
+  scraped: PatentDetail | null,
+  catalogMatch: CatalogPatent | null
+): EnrichedPatentDetail | null {
+  if (!scraped && !catalogMatch) return null;
+
+  const resolvedCase = scraped?.caseNumber || catalogMatch?.caseNumber || caseNumber;
+  const title = scraped?.title && scraped.title !== caseNumber
+    ? scraped.title
+    : catalogMatch?.title || scraped?.title || resolvedCase;
+
+  const fullDescription =
+    scraped?.fullDescription || catalogMatch?.description || '';
+
+  const images: string[] = [];
+  for (const img of scraped?.images ?? []) {
+    if (!images.includes(img)) images.push(img);
+  }
+  if (images.length === 0 && catalogMatch?.imageURL) {
+    images.push(catalogMatch.imageURL);
+  }
+
+  const patentNumbers: string[] = [];
+  for (const num of scraped?.patentNumbers ?? []) {
+    if (num && !patentNumbers.includes(num)) patentNumbers.push(num);
+  }
+  if (catalogMatch?.patentNumber && !patentNumbers.includes(catalogMatch.patentNumber)) {
+    patentNumbers.push(catalogMatch.patentNumber);
+  }
+
+  const centerInfo = catalogMatch
+    ? {
+        code: catalogMatch.center,
+        label: catalogMatch.centerLabel,
+        isNasaCenter: catalogMatch.isNasaCenter,
+      }
+    : resolveCenter(undefined);
+
+  return {
+    id: scraped?.id || catalogMatch?.id || resolvedCase,
+    caseNumber: resolvedCase,
+    title,
+    fullDescription,
+    excerpt: catalogMatch?.excerpt || makeExcerpt(fullDescription || title, 180),
+    benefits: scraped?.benefits ?? [],
+    applications: scraped?.applications ?? [],
+    images,
+    videos: scraped?.videos ?? [],
+    patentNumbers,
+    relatedTechnologies: scraped?.relatedTechnologies ?? [],
+    categoryKey: catalogMatch?.categoryKey ?? 'general',
+    categoryLabel: catalogMatch?.categoryLabel ?? 'NASA Technology',
+    center: centerInfo.code,
+    centerLabel: centerInfo.label,
+    isNasaCenter: centerInfo.isNasaCenter,
+    trl: catalogMatch?.trl,
+  };
+}
