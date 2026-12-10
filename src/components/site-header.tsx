@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { usePatentStore } from '@/lib/stores/patents';
+import { useIsHydrated } from '@/lib/hooks/use-hydrated';
 import { ApiKeyPopover } from '@/components/api-key-popover';
 import {
   ReticleLogoIcon,
@@ -18,10 +19,9 @@ export function SiteHeader() {
   const savedCount = usePatentStore((s) => s.savedPatents.length);
   const hasKey = usePatentStore((s) => Boolean(s.apiKey));
   const [keyOpen, setKeyOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsHydrated();
 
   useEffect(() => {
-    setMounted(true);
     const openHandler = () => setKeyOpen(true);
     window.addEventListener('open-api-key-popover', openHandler);
     return () => window.removeEventListener('open-api-key-popover', openHandler);
