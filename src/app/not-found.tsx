@@ -2,23 +2,24 @@ import Link from 'next/link';
 
 export default function NotFound() {
   return (
-    <div className="flex flex-col items-center justify-center min-h-[60vh] px-4 text-center">
-      <div className="w-14 h-14 rounded-2xl bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center mb-4">
-        <svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="text-[var(--muted)]">
-          <circle cx="12" cy="12" r="10" />
-          <path d="M16 16s-1.5-2-4-2-4 2-4 2" />
-          <line x1="9" y1="9" x2="9.01" y2="9" />
-          <line x1="15" y1="9" x2="15.01" y2="9" />
-        </svg>
+    <div className="max-w-xl mx-auto px-4 py-20 text-center">
+      <div className="bg-[var(--surface)] border-2 border-[var(--ink)] p-8 sm:p-10 shadow-[6px_6px_0_rgba(17,19,21,0.1)]">
+        <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[var(--red)] mb-2">
+          HTTP 404 · Record Not Found
+        </p>
+        <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold tracking-[-0.03em] text-[var(--ink)] mb-3">
+          Patent or page not found
+        </h1>
+        <p className="text-sm text-[var(--muted)] leading-relaxed mb-6">
+          That NASA case number or route doesn&apos;t exist in the current PatentRadar archive.
+        </p>
+        <Link
+          href="/"
+          className="inline-block bg-[var(--ink)] hover:bg-[#262A30] text-white px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.06em] transition-colors"
+        >
+          ← Back to Catalog
+        </Link>
       </div>
-      <h2 className="text-lg font-bold mb-2">Page Not Found</h2>
-      <p className="text-sm text-[var(--muted)] mb-6">The page you&apos;re looking for doesn&apos;t exist.</p>
-      <Link
-        href="/"
-        className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 rounded-xl text-sm font-medium transition-colors"
-      >
-        Go Home
-      </Link>
     </div>
   );
 }

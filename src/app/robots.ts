@@ -6,8 +6,9 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/api/'],
+        disallow: ['/api/', '/settings'],
       },
     ],
+    sitemap: 'https://patentradar.app/sitemap.xml',
   };
 }
