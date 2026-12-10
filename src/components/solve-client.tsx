@@ -5,6 +5,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { extractSearchTerms, findPatentsForProblem } from '@/lib/api/anthropic';
 import { searchCatalogForSolver } from '@/lib/api/nasa';
+import { interleavePatentBatches } from '@/lib/server/catalog-query';
+import { normalizeNasaImageUrl } from '@/lib/utils/text';
 import { usePatentStore } from '@/lib/stores/patents';
 import { useIsHydrated } from '@/lib/hooks/use-hydrated';
 import type { Patent, ProblemSolution, PatentMatch } from '@/types';
@@ -20,6 +22,8 @@ const EXAMPLE_PROMPTS = [
 ];
 
 function MatchRow({ patent, match }: { patent: Patent; match: PatentMatch }) {
+  const [imgError, setImgError] = useState(false);
+  const safeImageUrl = normalizeNasaImageUrl(patent.imageURL);
   const scoreClass =
     match.relevanceScore >= 85
       ? 'bg-[var(--green-bg)] text-[var(--green-ink)] border-[var(--green-ink)]/30'
@@ -35,14 +39,15 @@ function MatchRow({ patent, match }: { patent: Patent; match: PatentMatch }) {
         aria-hidden="true"
         className="relative w-full sm:w-28 aspect-[16/10] sm:aspect-auto sm:h-20 bg-[var(--mat)] border border-[var(--rule)] overflow-hidden shrink-0"
       >
-        {patent.imageURL ? (
+        {safeImageUrl && !imgError ? (
           <Image
-            src={patent.imageURL}
+            src={safeImageUrl}
             alt={patent.title}
             fill
             sizes="(max-width: 640px) 100vw, 112px"
             className="object-cover"
             loading="lazy"
+            onError={() => setImgError(true)}
           />
         ) : (
           <span className="w-full h-full grid place-items-center font-mono text-[10px] text-[var(--muted)]">
@@ -141,12 +146,7 @@ export function SolveClient() {
       const batches = await Promise.all(
         keywords.slice(0, 4).map((kw) => searchCatalogForSolver(kw, 12).catch(() => []))
       );
-      const seen = new Set<string>();
-      const candidates = batches.flat().filter((p) => {
-        if (seen.has(p.caseNumber)) return false;
-        seen.add(p.caseNumber);
-        return true;
-      });
+      const candidates = interleavePatentBatches(batches, 15);
       setMatchedPatents(candidates);
 
       if (candidates.length === 0) {

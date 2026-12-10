@@ -4,6 +4,7 @@ import {
   queryCachedCatalog,
 } from '@/lib/server/nasa-catalog';
 import { resolveCategory } from '@/lib/utils/categories';
+import { safeDecodeURIComponent } from '@/lib/utils/text';
 import type { CatalogSort } from '@/types';
 
 function cachedResponse(data: unknown, maxAge: number) {
@@ -53,7 +54,7 @@ export async function GET(req: NextRequest) {
 
     if (action === 'browse') {
       const rawSlug = searchParams.get('slug') ?? '';
-      const decodedSlug = decodeURIComponent(rawSlug);
+      const decodedSlug = safeDecodeURIComponent(rawSlug) ?? rawSlug;
       const isAll = !decodedSlug || decodedSlug.includes(',');
       const category = isAll ? 'all' : resolveCategory(decodedSlug).key;
       const result = await queryCachedCatalog({ category, page: 1, pageSize: 100 });

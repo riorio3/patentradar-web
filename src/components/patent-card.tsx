@@ -7,7 +7,7 @@ import type { Patent } from '@/types';
 import { usePatentStore } from '@/lib/stores/patents';
 import { useIsHydrated } from '@/lib/hooks/use-hydrated';
 import { resolveCategory, resolveCenter } from '@/lib/utils/categories';
-import { makeExcerpt } from '@/lib/utils/text';
+import { makeExcerpt, normalizeNasaImageUrl } from '@/lib/utils/text';
 
 interface PatentCardProps {
   patent: Patent;
@@ -34,6 +34,7 @@ export function PatentCard({ patent, returnQuery, onRemove }: PatentCardProps) {
     ('categoryLabel' in patent && typeof patent.categoryLabel === 'string' && patent.categoryLabel) ||
     resolveCategory(patent.category).label;
   const excerpt = patent.excerpt || makeExcerpt(patent.description || patent.title, 165);
+  const safeImageUrl = normalizeNasaImageUrl(patent.imageURL);
 
   const encodedCase = encodeURIComponent(patent.caseNumber);
   const href = returnQuery
@@ -85,9 +86,9 @@ export function PatentCard({ patent, returnQuery, onRemove }: PatentCardProps) {
         className="block p-2.5 bg-[var(--mat)] border-b border-[var(--rule)] group"
       >
         <div className="relative aspect-[16/10] overflow-hidden border border-[#111315]/15 bg-[#1B1E23]">
-          {patent.imageURL && !imgError ? (
+          {safeImageUrl && !imgError ? (
             <Image
-              src={patent.imageURL}
+              src={safeImageUrl}
               alt={patent.title}
               fill
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
@@ -112,7 +113,7 @@ export function PatentCard({ patent, returnQuery, onRemove }: PatentCardProps) {
             </div>
           )}
 
-          {patent.imageURL && !imgError && (
+          {safeImageUrl && !imgError && (
             <span className="absolute bottom-0 left-0 bg-[#F5F2EA]/95 border-t border-r border-[#111315]/15 px-2 py-0.5 font-mono text-[9.5px] font-medium text-[var(--ink)]">
               FIG · {centerInfo.code}
             </span>

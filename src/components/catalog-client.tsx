@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
@@ -12,6 +12,11 @@ import type {
   CatalogSort,
 } from '@/types';
 import { CATEGORIES } from '@/lib/utils/categories';
+import { normalizeNasaImageUrl } from '@/lib/utils/text';
+import {
+  buildCenterSelectOptions,
+  parseCatalogSearchParams,
+} from '@/lib/server/catalog-query';
 import { fetchCatalog } from '@/lib/api/nasa';
 import { usePatentStore } from '@/lib/stores/patents';
 import { useIsHydrated } from '@/lib/hooks/use-hydrated';
@@ -55,69 +60,100 @@ export function CatalogClient({
   initialParams,
   initialView,
 }: CatalogClientProps) {
-  const router = useRouter();
+  const searchParams = useSearchParams();
   const savedPatents = usePatentStore((s) => s.savedPatents);
   const savePatent = usePatentStore((s) => s.savePatent);
   const removePatent = usePatentStore((s) => s.removePatent);
 
   const mounted = useIsHydrated();
-  const [searchInput, setSearchInput] = useState(initialParams.q);
-  const [queryParams, setQueryParams] = useState(initialParams);
-  const [viewMode, setViewMode] = useState<'cards' | 'table'>(initialView);
   const activePillRef = useRef<HTMLButtonElement | null>(null);
 
-  // Scroll active category pill into view on mobile
+  // Derive active filter/sort/page/view directly from live URL searchParams so logo clicks,
+  // Catalog nav links, and browser Back/Forward always stay 100% synced without stale state.
+  const searchParamsKey = searchParams.toString();
+  const urlState = useMemo(() => {
+    if (!mounted && !searchParamsKey) {
+      return { ...initialParams, view: initialView };
+    }
+    return parseCatalogSearchParams(new URLSearchParams(searchParamsKey));
+  }, [mounted, searchParamsKey, initialParams, initialView]);
+
+  // Controlled search box state tracked against URL `q` without setState-in-effect
+  const [draftState, setDraftState] = useState<{ baseQ: string; value: string }>({
+    baseQ: initialParams.q,
+    value: initialParams.q,
+  });
+  const searchInput =
+    draftState.baseQ === urlState.q ? draftState.value : urlState.q;
+
+  const setSearchInput = (value: string) => {
+    setDraftState({ baseQ: urlState.q, value });
+  };
+
+  // Update browser URL via replaceState (Next.js 16 automatically syncs useSearchParams without a duplicate RSC fetch)
+  const replaceUrl = useCallback(
+    (
+      next: { q: string; category: string; center: string; sort: CatalogSort; page: number },
+      nextView: 'cards' | 'table'
+    ) => {
+      const qs = buildQueryString(next, nextView);
+      window.history.replaceState(null, '', qs ? `/?${qs}` : '/');
+    },
+    []
+  );
+
+  // Debounce live search input updates into URL
   useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === urlState.q) return;
+    const timer = setTimeout(() => {
+      replaceUrl(
+        {
+          q: trimmed,
+          category: urlState.category,
+          center: urlState.center,
+          sort: urlState.sort,
+          page: 1,
+        },
+        urlState.view
+      );
+    }, 240);
+    return () => clearTimeout(timer);
+  }, [searchInput, urlState, replaceUrl]);
+
+  // Scroll active category pill horizontally into view when category changes (skip initial 'all')
+  useEffect(() => {
+    if (urlState.category === 'all') return;
     activePillRef.current?.scrollIntoView({
       behavior: 'smooth',
       inline: 'center',
       block: 'nearest',
     });
-  }, [queryParams.category]);
-
-  const syncUrl = useCallback(
-    (next: typeof queryParams, nextView: 'cards' | 'table') => {
-      const qs = buildQueryString(next, nextView);
-      router.replace(qs ? `/?${qs}` : '/', { scroll: false });
-    },
-    [router]
-  );
-
-  // Debounce live search input so typing filters smoothly without per-keystroke thrashing
-  useEffect(() => {
-    const trimmed = searchInput.trim();
-    if (trimmed === queryParams.q) return;
-    const timer = setTimeout(() => {
-      const next = { ...queryParams, q: trimmed, page: 1 };
-      setQueryParams(next);
-      syncUrl(next, viewMode);
-    }, 240);
-    return () => clearTimeout(timer);
-  }, [searchInput, queryParams, viewMode, syncUrl]);
+  }, [urlState.category]);
 
   const isInitialKey =
-    queryParams.q === initialParams.q &&
-    queryParams.category === initialParams.category &&
-    queryParams.center === initialParams.center &&
-    queryParams.sort === initialParams.sort &&
-    queryParams.page === initialParams.page;
+    urlState.q === initialParams.q &&
+    urlState.category === initialParams.category &&
+    urlState.center === initialParams.center &&
+    urlState.sort === initialParams.sort &&
+    urlState.page === initialParams.page;
 
   const { data, isFetching, isError, refetch } = useQuery({
     queryKey: [
       'catalog',
-      queryParams.q,
-      queryParams.category,
-      queryParams.center,
-      queryParams.sort,
-      queryParams.page,
+      urlState.q,
+      urlState.category,
+      urlState.center,
+      urlState.sort,
+      urlState.page,
     ],
     queryFn: () =>
       fetchCatalog({
-        q: queryParams.q,
-        category: queryParams.category,
-        center: queryParams.center,
-        sort: queryParams.sort,
-        page: queryParams.page,
+        q: urlState.q,
+        category: urlState.category,
+        center: urlState.center,
+        sort: urlState.sort,
+        page: urlState.page,
         pageSize: 24,
       }),
     initialData: isInitialKey ? initialResult : undefined,
@@ -125,15 +161,29 @@ export function CatalogClient({
   });
 
   const result = data ?? initialResult;
-  const returnQuery = useMemo(
-    () => buildQueryString(queryParams, viewMode),
-    [queryParams, viewMode]
+  const centerOptions = useMemo(
+    () => buildCenterSelectOptions(result.centers, urlState.center),
+    [result.centers, urlState.center]
   );
 
-  const updateParams = (patch: Partial<typeof queryParams>) => {
-    const next = { ...queryParams, ...patch };
-    setQueryParams(next);
-    syncUrl(next, viewMode);
+  const returnQuery = useMemo(
+    () => buildQueryString(urlState, urlState.view),
+    [urlState]
+  );
+
+  const updateParams = (
+    patch: Partial<{ q: string; category: string; center: string; sort: CatalogSort; page: number }>
+  ) => {
+    replaceUrl(
+      {
+        q: patch.q ?? urlState.q,
+        category: patch.category ?? urlState.category,
+        center: patch.center ?? urlState.center,
+        sort: patch.sort ?? urlState.sort,
+        page: patch.page ?? urlState.page,
+      },
+      urlState.view
+    );
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -143,26 +193,20 @@ export function CatalogClient({
   };
 
   const clearSearch = () => {
-    setSearchInput('');
+    setDraftState({ baseQ: '', value: '' });
     updateParams({ q: '', page: 1 });
   };
 
   const resetAll = () => {
-    setSearchInput('');
-    const next = {
-      q: '',
-      category: 'all',
-      center: 'all',
-      sort: 'relevance' as CatalogSort,
-      page: 1,
-    };
-    setQueryParams(next);
-    syncUrl(next, viewMode);
+    setDraftState({ baseQ: '', value: '' });
+    replaceUrl(
+      { q: '', category: 'all', center: 'all', sort: 'relevance', page: 1 },
+      urlState.view
+    );
   };
 
   const switchView = (mode: 'cards' | 'table') => {
-    setViewMode(mode);
-    syncUrl(queryParams, mode);
+    replaceUrl(urlState, mode);
   };
 
   const goToPage = (p: number) => {
@@ -171,13 +215,13 @@ export function CatalogClient({
   };
 
   const activeCategoryLabel =
-    CATEGORIES.find((c) => c.key === queryParams.category)?.label ?? 'All Patents';
+    CATEGORIES.find((c) => c.key === urlState.category)?.label ?? 'All Patents';
   const startIdx = result.total === 0 ? 0 : (result.page - 1) * result.pageSize + 1;
   const endIdx = Math.min(result.page * result.pageSize, result.total);
   const hasActiveFilters =
-    Boolean(queryParams.q) ||
-    queryParams.category !== 'all' ||
-    queryParams.center !== 'all';
+    Boolean(urlState.q) ||
+    urlState.category !== 'all' ||
+    urlState.center !== 'all';
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-7">
@@ -237,7 +281,7 @@ export function CatalogClient({
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search technologies, applications, or case ID (e.g. MFS-TOPS-75, lidar)..."
+              placeholder="Search technologies, US patents, or case ID (e.g. MFS-TOPS-75, lidar)..."
               className="flex-1 min-w-0 bg-transparent px-3.5 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]/70 focus:outline-none"
             />
             {searchInput && (
@@ -264,12 +308,12 @@ export function CatalogClient({
             </label>
             <select
               id="center-select"
-              value={queryParams.center}
+              value={urlState.center}
               onChange={(e) => updateParams({ center: e.target.value, page: 1 })}
               className="flex-1 sm:flex-none border-2 border-[var(--ink)] bg-[var(--surface)] px-3 h-11 font-mono text-xs text-[var(--ink)] focus:outline-none"
             >
               <option value="all">Center: All ({result.centers.length})</option>
-              {result.centers.map((c) => (
+              {centerOptions.map((c) => (
                 <option key={c.code} value={c.code}>
                   {c.code} · {c.label} ({c.count})
                 </option>
@@ -281,7 +325,7 @@ export function CatalogClient({
             </label>
             <select
               id="sort-select"
-              value={queryParams.sort}
+              value={urlState.sort}
               onChange={(e) => updateParams({ sort: e.target.value as CatalogSort, page: 1 })}
               className="flex-1 sm:flex-none border-2 border-[var(--ink)] bg-[var(--surface)] px-3 h-11 font-mono text-xs text-[var(--ink)] focus:outline-none"
             >
@@ -293,7 +337,7 @@ export function CatalogClient({
           </div>
         </form>
 
-        {/* Category Pills: horizontal scroll on mobile with active-pill auto-scroll; wrapped on md+ (zero clipped pills!) */}
+        {/* Category Pills: horizontal scroll on mobile; wrapped on md+ (zero clipped pills!) */}
         <div
           role="region"
           aria-label="Filter by technology category"
@@ -301,7 +345,7 @@ export function CatalogClient({
         >
           {CATEGORIES.map((cat) => {
             const count = result.categoryCounts[cat.key] ?? 0;
-            const isActive = queryParams.category === cat.key;
+            const isActive = urlState.category === cat.key;
             const isDimmed = !isActive && count === 0;
             return (
               <button
@@ -357,9 +401,9 @@ export function CatalogClient({
           <button
             type="button"
             onClick={() => switchView('cards')}
-            aria-pressed={viewMode === 'cards'}
+            aria-pressed={urlState.view === 'cards'}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors ${
-              viewMode === 'cards'
+              urlState.view === 'cards'
                 ? 'bg-[var(--ink)] text-white'
                 : 'text-[var(--muted)] hover:text-[var(--ink)]'
             }`}
@@ -370,9 +414,9 @@ export function CatalogClient({
           <button
             type="button"
             onClick={() => switchView('table')}
-            aria-pressed={viewMode === 'table'}
+            aria-pressed={urlState.view === 'table'}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors border-l border-[var(--ink)] ${
-              viewMode === 'table'
+              urlState.view === 'table'
                 ? 'bg-[var(--ink)] text-white'
                 : 'text-[var(--muted)] hover:text-[var(--ink)]'
             }`}
@@ -412,8 +456,8 @@ export function CatalogClient({
             No NASA patents matched your filter
           </h2>
           <p className="text-sm text-[var(--muted)] mb-5">
-            {queryParams.q
-              ? `Nothing matched "${queryParams.q}" with your current category and center filters.`
+            {urlState.q
+              ? `Nothing matched "${urlState.q}" with your current category and center filters.`
               : 'Try clearing your active category or NASA research center filter.'}
           </p>
           <button
@@ -427,7 +471,7 @@ export function CatalogClient({
       )}
 
       {/* Specimen Cards View */}
-      {!isError && result.items.length > 0 && viewMode === 'cards' && (
+      {!isError && result.items.length > 0 && urlState.view === 'cards' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {result.items.map((patent) => (
             <PatentCard
@@ -440,7 +484,7 @@ export function CatalogClient({
       )}
 
       {/* Compact Index Table View */}
-      {!isError && result.items.length > 0 && viewMode === 'table' && (
+      {!isError && result.items.length > 0 && urlState.view === 'table' && (
         <div className="border-[1.5px] border-[var(--ink)] bg-[var(--surface)] overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead>
@@ -459,6 +503,7 @@ export function CatalogClient({
                 const isSaved =
                   mounted &&
                   savedPatents.some((s) => s.caseNumber === patent.caseNumber);
+                const safeImage = normalizeNasaImageUrl(patent.imageURL);
                 const href = returnQuery
                   ? `/patent/${encodeURIComponent(patent.caseNumber)}?from=${encodeURIComponent(returnQuery)}`
                   : `/patent/${encodeURIComponent(patent.caseNumber)}`;
@@ -469,9 +514,9 @@ export function CatalogClient({
                   >
                     <td className="py-2.5 px-3.5 w-20">
                       <Link href={href} tabIndex={-1} aria-hidden="true" className="block relative w-[58px] h-[38px] border border-[var(--rule)] bg-[var(--mat)] overflow-hidden">
-                        {patent.imageURL ? (
+                        {safeImage ? (
                           <Image
-                            src={patent.imageURL}
+                            src={safeImage}
                             alt=""
                             fill
                             sizes="58px"
@@ -510,6 +555,7 @@ export function CatalogClient({
                         onClick={() =>
                           isSaved ? removePatent(patent) : savePatent(patent)
                         }
+                        aria-pressed={isSaved}
                         aria-label={
                           isSaved
                             ? `Remove ${patent.caseNumber} from saved`

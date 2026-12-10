@@ -1,19 +1,11 @@
+import { Suspense } from 'react';
 import { queryCachedCatalog } from '@/lib/server/nasa-catalog';
+import { parseCatalogSearchParams } from '@/lib/server/catalog-query';
 import { CatalogClient } from '@/components/catalog-client';
-import type { CatalogQueryResult, CatalogSort } from '@/types';
+import type { CatalogQueryResult } from '@/types';
 
 interface HomeSearchParams {
-  q?: string | string[];
-  category?: string | string[];
-  center?: string | string[];
-  sort?: string | string[];
-  page?: string | string[];
-  view?: string | string[];
-}
-
-function firstParam(val: string | string[] | undefined): string {
-  if (Array.isArray(val)) return val[0] ?? '';
-  return val ?? '';
+  [key: string]: string | string[] | undefined;
 }
 
 const EMPTY_FALLBACK: CatalogQueryResult = {
@@ -34,23 +26,16 @@ export default async function HomePage({
   searchParams: Promise<HomeSearchParams>;
 }) {
   const sp = await searchParams;
-  const q = firstParam(sp.q).trim();
-  const category = firstParam(sp.category).trim().toLowerCase() || 'all';
-  const center = firstParam(sp.center).trim() || 'all';
-  const sortRaw = firstParam(sp.sort).trim();
-  const sort: CatalogSort =
-    sortRaw === 'case' || sortRaw === 'trl' || sortRaw === 'title' ? sortRaw : 'relevance';
-  const page = Math.max(1, Number(firstParam(sp.page)) || 1);
-  const view: 'cards' | 'table' = firstParam(sp.view) === 'table' ? 'table' : 'cards';
+  const parsed = parseCatalogSearchParams(sp);
 
   let initialResult = EMPTY_FALLBACK;
   try {
     initialResult = await queryCachedCatalog({
-      q,
-      category,
-      center,
-      sort,
-      page,
+      q: parsed.q,
+      category: parsed.category,
+      center: parsed.center,
+      sort: parsed.sort,
+      page: parsed.page,
       pageSize: 24,
     });
   } catch (err) {
@@ -58,16 +43,18 @@ export default async function HomePage({
   }
 
   return (
-    <CatalogClient
-      initialResult={initialResult}
-      initialParams={{
-        q,
-        category,
-        center,
-        sort,
-        page: initialResult.page,
-      }}
-      initialView={view}
-    />
+    <Suspense fallback={null}>
+      <CatalogClient
+        initialResult={initialResult}
+        initialParams={{
+          q: parsed.q,
+          category: parsed.category,
+          center: parsed.center,
+          sort: parsed.sort,
+          page: initialResult.page,
+        }}
+        initialView={parsed.view}
+      />
+    </Suspense>
   );
 }

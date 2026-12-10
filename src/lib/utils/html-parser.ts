@@ -26,6 +26,16 @@ function extractListItems(html: string): string[] {
   return [...new Set(items)];
 }
 
+export function isSoftNotFoundDetail(detail: PatentDetail): boolean {
+  if (/page not found|404 not found/i.test(detail.title)) return true;
+  return (
+    !detail.fullDescription &&
+    detail.benefits.length === 0 &&
+    detail.applications.length === 0 &&
+    detail.images.length === 0
+  );
+}
+
 export function parsePatentDetail(html: string, caseNumber: string): PatentDetail {
   const rawTitle = extractMatch(html, /<h1[^>]*>(.*?)<\/h1>/is);
   const title = rawTitle ? cleanText(rawTitle) : caseNumber;
@@ -49,9 +59,16 @@ export function parsePatentDetail(html: string, caseNumber: string): PatentDetai
     extractMatch(html, /<div class="applications">(.*?)<\/div>\s*(?:<\/div>|<hr)/is) ?? '';
   const applications = extractListItems(appsSection);
 
+  const relatedSection = extractMatch(html, /<div class="related">(.*?)<\/div>/is) ?? '';
+  const relatedTechnologies = [
+    ...new Set(extractMatches(relatedSection, /href="\/patent\/([^"]+)"/g)),
+  ];
+
+  // Strip related section before scraping images so related-patent thumbnails never pollute the gallery
+  const htmlWithoutRelated = html.replace(/<div class="related">.*?<\/div>/gis, '');
   const rawImages = extractMatches(
-    html,
-    /src=["']((?:https?:\/\/technology\.nasa\.gov)?\/t2media\/[^"']+)["']/gi
+    htmlWithoutRelated,
+    /src=["']((?:https?:\/\/technology\.nasa\.gov)?\/t2media\/(?:tops|faa_tops)\/img\/[^"']+)["']/gi
   );
   const images = [
     ...new Set(
@@ -78,11 +95,6 @@ export function parsePatentDetail(html: string, caseNumber: string): PatentDetai
         .map((n) => n.replace(/,/g, ''))
         .filter((n) => n.length >= 6)
     ),
-  ];
-
-  const relatedSection = extractMatch(html, /<div class="related">(.*?)<\/div>/is) ?? '';
-  const relatedTechnologies = [
-    ...new Set(extractMatches(relatedSection, /href="\/patent\/([^"]+)"/g)),
   ];
 
   return {

@@ -8,20 +8,25 @@ import type {
   PatentDetail,
 } from '@/types';
 import { NASA_BROWSE_SLUGS } from '@/lib/utils/categories';
-import { parsePatentDetail } from '@/lib/utils/html-parser';
+import { parsePatentDetail, isSoftNotFoundDetail } from '@/lib/utils/html-parser';
 import {
+  ensureNonEmptyCatalog,
   mergePatentDetail,
   normalizeElasticResult,
   queryCatalog,
 } from '@/lib/server/catalog-query';
 
 const NASA_BASE = 'https://technology.nasa.gov';
+const UPSTREAM_TIMEOUT_MS = 8000;
 
 async function fetchRawCatalog(): Promise<CatalogPatent[]> {
   const results = await Promise.allSettled(
     NASA_BROWSE_SLUGS.map(async (slug) => {
       const url = `${NASA_BASE}/searchosapicat/multi/aw/patent/${encodeURIComponent(slug)}/1/200/`;
-      const res = await fetch(url, { next: { revalidate: 3600 } });
+      const res = await fetch(url, {
+        next: { revalidate: 3600 },
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      });
       if (!res.ok) return [] as ElasticSearchResult[];
       const json = await res.json();
       return Array.isArray(json) ? (json as ElasticSearchResult[]) : [];
@@ -43,7 +48,7 @@ async function fetchRawCatalog(): Promise<CatalogPatent[]> {
     }
   }
 
-  return normalized.sort((a, b) => a.title.localeCompare(b.title));
+  return ensureNonEmptyCatalog(normalized).sort((a, b) => a.title.localeCompare(b.title));
 }
 
 export const getCatalog = unstable_cache(fetchRawCatalog, ['nasa-catalog-v1'], {
@@ -61,14 +66,15 @@ export async function queryCachedCatalog(
 async function fetchScrapedDetail(caseNumber: string): Promise<PatentDetail | null> {
   try {
     const url = `${NASA_BASE}/patent/${encodeURIComponent(caseNumber)}`;
-    const res = await fetch(url, { next: { revalidate: 3600 } });
+    const res = await fetch(url, {
+      next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
     if (!res.ok) return null;
     const html = await res.text();
-    if (!html || /page not found/i.test(html.slice(0, 2000))) return null;
+    if (!html) return null;
     const parsed = parsePatentDetail(html, caseNumber);
-    if (!parsed.fullDescription && parsed.benefits.length === 0 && parsed.images.length === 0) {
-      return null;
-    }
+    if (isSoftNotFoundDetail(parsed)) return null;
     return parsed;
   } catch {
     return null;

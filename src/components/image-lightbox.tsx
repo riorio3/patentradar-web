@@ -22,8 +22,11 @@ export function ImageLightbox({
   onSelectIndex,
 }: ImageLightboxProps) {
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
-  const currentUrl = images[activeIndex] ?? images[0];
+  const [errorSrc, setErrorSrc] = useState<string | null>(null);
+  const safeIndex = Math.min(Math.max(0, activeIndex), Math.max(0, images.length - 1));
+  const currentUrl = images[safeIndex] ?? images[0];
   const isLoaded = loadedSrc === currentUrl;
+  const hasError = errorSrc === currentUrl;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -55,7 +58,7 @@ export function ImageLightbox({
       >
         <div className="flex items-center justify-between gap-3 mb-2.5">
           <span className="font-mono text-xs text-[#F5F2EA]/80 truncate">
-            {caseNumber} {images.length > 1 ? `· FIG ${activeIndex + 1} / ${images.length}` : ''}
+            {caseNumber} {images.length > 1 ? `· FIG ${safeIndex + 1} / ${images.length}` : ''}
           </span>
           <button
             type="button"
@@ -69,24 +72,39 @@ export function ImageLightbox({
         </div>
 
         <div className="relative w-full h-[68vh] sm:h-[74vh] bg-[#181B20] border-2 border-[var(--paper)] overflow-hidden">
-          {!isLoaded && (
+          {!isLoaded && !hasError && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 font-mono text-xs text-[#F5F2EA]/70">
               <span className="w-6 h-6 border-2 border-[#F5F2EA]/30 border-t-[var(--red)] rounded-full animate-spin" />
               <span>Loading NASA specimen image…</span>
             </div>
           )}
-          <Image
-            key={currentUrl}
-            src={currentUrl}
-            alt={`${title} (${caseNumber})`}
-            fill
-            sizes="95vw"
-            className={`object-contain transition-opacity duration-200 ${
-              isLoaded ? 'opacity-100' : 'opacity-0'
-            }`}
-            onLoad={() => setLoadedSrc(currentUrl)}
-            priority
-          />
+          {hasError ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center font-mono text-xs text-[#F5F2EA]/80">
+              <p>Could not load full-resolution image from NASA T2.</p>
+              <a
+                href={`https://technology.nasa.gov/patent/${encodeURIComponent(caseNumber)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bg-[var(--paper)] text-[var(--ink)] px-3 py-1.5 font-semibold uppercase"
+              >
+                Open on NASA T2 Portal ↗
+              </a>
+            </div>
+          ) : (
+            <Image
+              key={currentUrl}
+              src={currentUrl}
+              alt={`${title} (${caseNumber})`}
+              fill
+              sizes="95vw"
+              className={`object-contain transition-opacity duration-200 ${
+                isLoaded ? 'opacity-100' : 'opacity-0'
+              }`}
+              onLoad={() => setLoadedSrc(currentUrl)}
+              onError={() => setErrorSrc(currentUrl)}
+              priority
+            />
+          )}
 
           {images.length > 1 && (
             <>

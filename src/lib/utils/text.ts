@@ -1,4 +1,5 @@
 const NASA_ORIGIN = 'https://technology.nasa.gov';
+const ALLOWED_NASA_HOST = 'technology.nasa.gov';
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: '&',
@@ -80,8 +81,10 @@ export function normalizeNasaImageUrl(raw: string | undefined | null): string | 
   if (!trimmed) return undefined;
 
   let candidate: string;
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+  if (/^https?:\/\//i.test(trimmed)) {
     candidate = trimmed.replace(/^http:\/\//i, 'https://');
+  } else if (trimmed.startsWith('//')) {
+    candidate = `https:${trimmed}`;
   } else if (trimmed.startsWith('/')) {
     candidate = `${NASA_ORIGIN}${trimmed}`;
   } else {
@@ -90,7 +93,9 @@ export function normalizeNasaImageUrl(raw: string | undefined | null): string | 
 
   try {
     const parsed = new URL(candidate);
-    if (parsed.protocol !== 'https:') return undefined;
+    if (parsed.protocol !== 'https:' || parsed.hostname.toLowerCase() !== ALLOWED_NASA_HOST) {
+      return undefined;
+    }
     parsed.pathname = parsed.pathname
       .split('/')
       .map((seg) => {
@@ -106,4 +111,17 @@ export function normalizeNasaImageUrl(raw: string | undefined | null): string | 
   } catch {
     return undefined;
   }
+}
+
+export function safeDecodeURIComponent(value: string): string | null {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+}
+
+export function clampIndex(index: number, length: number): number {
+  if (length <= 0) return 0;
+  return Math.min(Math.max(0, Math.floor(index)), length - 1);
 }

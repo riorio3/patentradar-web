@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getEnrichedPatentDetail } from '@/lib/server/nasa-catalog';
+import { safeDecodeURIComponent } from '@/lib/utils/text';
 import { PatentDetailClient } from '@/components/patent-detail-client';
 
 interface PatentPageProps {
@@ -10,8 +11,8 @@ interface PatentPageProps {
 
 export async function generateMetadata({ params }: PatentPageProps): Promise<Metadata> {
   const { caseNumber: rawCase } = await params;
-  const caseNumber = decodeURIComponent(rawCase);
-  const detail = await getEnrichedPatentDetail(caseNumber);
+  const caseNumber = safeDecodeURIComponent(rawCase);
+  const detail = caseNumber ? await getEnrichedPatentDetail(caseNumber) : null;
 
   if (!detail) {
     return {
@@ -53,7 +54,10 @@ export default async function PatentDetailPage({
 }: PatentPageProps) {
   const { caseNumber: rawCase } = await params;
   const sp = await searchParams;
-  const caseNumber = decodeURIComponent(rawCase);
+  const caseNumber = safeDecodeURIComponent(rawCase);
+  if (!caseNumber) {
+    notFound();
+  }
   const fromParam = Array.isArray(sp.from) ? sp.from[0] : sp.from;
 
   const detail = await getEnrichedPatentDetail(caseNumber);

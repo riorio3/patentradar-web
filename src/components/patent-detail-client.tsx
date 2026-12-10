@@ -7,6 +7,7 @@ import type { EnrichedPatentDetail, Patent, BusinessAnalysis } from '@/types';
 import { analyzePatent } from '@/lib/api/anthropic';
 import { usePatentStore } from '@/lib/stores/patents';
 import { useIsHydrated } from '@/lib/hooks/use-hydrated';
+import { clampIndex } from '@/lib/utils/text';
 import { ImageLightbox } from '@/components/image-lightbox';
 import { KeyIcon, ShareIcon, HourglassIcon } from '@/components/icons';
 
@@ -72,7 +73,14 @@ export function PatentDetailClient({ detail, returnQuery }: PatentDetailClientPr
   const [showAnalysisModal, setShowAnalysisModal] = useState(false);
 
   const visibleImages = detail.images.filter((url) => !failedImages[url]);
-  const primaryImage = visibleImages[activeImageIdx] ?? visibleImages[0];
+  const safeImageIdx = clampIndex(activeImageIdx, visibleImages.length);
+  const primaryImage = visibleImages[safeImageIdx];
+  const originDisplay = detail.centerLabel
+    .toLowerCase()
+    .startsWith(detail.center.toLowerCase())
+    ? detail.centerLabel
+    : `${detail.centerLabel} (${detail.center})`;
+  const photoOrgLabel = detail.isNasaCenter ? 'NASA' : detail.center;
 
   const backHref = returnQuery ? `/?${returnQuery}` : '/';
   const categoryFilterHref =
@@ -186,7 +194,7 @@ export function PatentDetailClient({ detail, returnQuery }: PatentDetailClientPr
         {/* Main Reading Column */}
         <article className="min-w-0">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--red)] mb-2">
-            {detail.centerLabel.toUpperCase()} ({detail.center})
+            {originDisplay.toUpperCase()}
             {detail.trl ? ` · ${detail.trl}` : ''}
             {detail.patentNumbers[0] ? ` · US PATENT ${detail.patentNumbers[0]}` : ''}
           </p>
@@ -221,7 +229,7 @@ export function PatentDetailClient({ detail, returnQuery }: PatentDetailClientPr
                 </button>
                 <figcaption className="pt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[10.5px] text-[var(--muted)]">
                   <span>
-                    NASA SPECIMEN PHOTOGRAPH · {detail.caseNumber} ({detail.center})
+                    {photoOrgLabel} SPECIMEN PHOTOGRAPH · {detail.caseNumber} ({detail.center})
                   </span>
                   <button
                     type="button"
@@ -243,7 +251,7 @@ export function PatentDetailClient({ detail, returnQuery }: PatentDetailClientPr
                       onClick={() => setActiveImageIdx(idx)}
                       aria-label={`Show specimen photograph ${idx + 1}`}
                       className={`relative w-24 h-16 shrink-0 border-2 overflow-hidden bg-[#181B20] ${
-                        idx === activeImageIdx
+                        idx === safeImageIdx
                           ? 'border-[var(--red)]'
                           : 'border-[var(--rule)] opacity-75 hover:opacity-100'
                       }`}
@@ -382,7 +390,7 @@ export function PatentDetailClient({ detail, returnQuery }: PatentDetailClientPr
               <div className="py-2 flex items-center justify-between gap-3">
                 <dt className="font-mono text-[10.5px] uppercase text-[var(--muted)]">Origin</dt>
                 <dd className="font-mono font-semibold text-[var(--ink)] text-right">
-                  {detail.centerLabel} ({detail.center})
+                  {originDisplay}
                 </dd>
               </div>
               <div className="py-2 flex items-center justify-between gap-3">
@@ -430,7 +438,9 @@ export function PatentDetailClient({ detail, returnQuery }: PatentDetailClientPr
                     detail.isNasaCenter ? 'text-[var(--green-ink)]' : 'text-[var(--muted)]'
                   }`}
                 >
-                  {detail.isNasaCenter ? 'FREE · Up to 3 Yrs' : 'Partner Agency — See Portal'}
+                  {detail.isNasaCenter
+                    ? 'FREE · Up to 3 Yrs'
+                    : `Partner Agency (${detail.center}) — See Portal`}
                 </dd>
               </div>
             </dl>
@@ -590,7 +600,7 @@ export function PatentDetailClient({ detail, returnQuery }: PatentDetailClientPr
       {lightboxOpen && visibleImages.length > 0 && (
         <ImageLightbox
           images={visibleImages}
-          activeIndex={activeImageIdx}
+          activeIndex={safeImageIdx}
           title={detail.title}
           caseNumber={detail.caseNumber}
           onClose={() => setLightboxOpen(false)}
