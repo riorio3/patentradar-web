@@ -1,4 +1,4 @@
-// Patent (basic - from search/browse API)
+// Patent (base record — kept compatible with persisted Zustand bookmarks)
 export interface Patent {
   id: string;
   title: string;
@@ -9,9 +9,55 @@ export interface Patent {
   imageURL?: string;
   center?: string;
   trl?: string;
+  categoryKey?: string;
+  centerLabel?: string;
+  isNasaCenter?: boolean;
+  excerpt?: string;
+  trlNumeric?: number | null;
 }
 
-// Patent Detail (rich - from HTML scraping)
+// Normalized catalog entry returned by the server-side NASA catalog
+export interface CatalogPatent extends Patent {
+  categoryKey: string;
+  categoryLabel: string;
+  center: string;
+  centerLabel: string;
+  isNasaCenter: boolean;
+  excerpt: string;
+  trlNumeric: number | null;
+}
+
+export type CatalogSort = 'relevance' | 'case' | 'trl' | 'title';
+
+export interface CatalogQueryParams {
+  q?: string;
+  category?: string;
+  center?: string;
+  sort?: CatalogSort;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface CenterFacet {
+  code: string;
+  label: string;
+  isNasaCenter: boolean;
+  count: number;
+}
+
+export interface CatalogQueryResult {
+  items: CatalogPatent[];
+  total: number;
+  catalogTotal: number;
+  nasaCenterCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  categoryCounts: Record<string, number>;
+  centers: CenterFacet[];
+}
+
+// Patent Detail (scraped from NASA T2 HTML)
 export interface PatentDetail {
   id: string;
   caseNumber: string;
@@ -25,7 +71,18 @@ export interface PatentDetail {
   relatedTechnologies: string[];
 }
 
-// Business Analysis
+// Patent Detail merged with normalized catalog metadata
+export interface EnrichedPatentDetail extends PatentDetail {
+  categoryKey: string;
+  categoryLabel: string;
+  center: string;
+  centerLabel: string;
+  isNasaCenter: boolean;
+  trl?: string;
+  excerpt: string;
+}
+
+// Business Analysis (BYOK Claude)
 export interface BusinessAnalysis {
   id: string;
   patentId: string;
@@ -63,7 +120,7 @@ export interface CostEstimate {
   total: string;
 }
 
-// Problem Solver
+// Problem Solver (BYOK Claude)
 export interface ProblemSolution {
   problem: string;
   summary: string;
@@ -93,17 +150,15 @@ export interface BusinessAnalysisHistoryEntry {
   date: string;
 }
 
-// Categories
-export interface CategoryConfig {
+// Unified Category Definition
+export interface CategoryDefinition {
   key: string;
-  displayName: string;
-  shortName: string;
-  icon: React.ReactNode;
-  color: string;
+  label: string;
   apiSlug: string | null;
+  aliases: string[];
 }
 
-// ElasticSearch API response (browse)
+// Legacy ElasticSearch API response (browse)
 export interface ElasticSearchResult {
   _id: string;
   _source: {
@@ -119,7 +174,7 @@ export interface ElasticSearchResult {
   };
 }
 
-// NASA Search API response
+// Legacy NASA Search API response
 export interface NASASearchResponse {
   results: (string | number | null)[][];
   count: number;
