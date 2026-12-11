@@ -83,7 +83,7 @@ export interface EnrichedPatentDetail extends PatentDetail {
   excerpt: string;
 }
 
-// Business Analysis (BYOK Claude)
+// Business Analysis (BYOK AI)
 export interface BusinessAnalysis {
   id: string;
   patentId: string;
@@ -121,7 +121,7 @@ export interface CostEstimate {
   total: string;
 }
 
-// Problem Solver (BYOK Claude)
+// Problem Solver (BYOK AI)
 export interface ProblemSolution {
   problem: string;
   summary: string;

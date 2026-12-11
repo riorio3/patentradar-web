@@ -71,7 +71,7 @@ export function PrivacyModal({ open, onClose }: PrivacyModalProps) {
             <strong>Local-only bookmarks:</strong> Saved patents and analysis history stay strictly in your browser&apos;s local storage. PatentRadar does not require accounts, does not collect personal profiles, and does not sell data.
           </p>
           <p>
-            <strong>Optional Claude API key:</strong> If you choose to enter your own Anthropic API key, it is held in browser memory for your current session only (never persisted to local storage) and sent to Anthropic solely to fulfill the AI request you trigger.
+            <strong>Optional AI API key (BYOK):</strong> If you choose to enter your own API key (OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, xAI, DeepSeek, Mistral, or a custom OpenAI-compatible endpoint), it is held in browser memory for your current session only (never persisted to local storage) and forwarded solely to your chosen AI provider to fulfill the request you trigger.
           </p>
         </div>
 

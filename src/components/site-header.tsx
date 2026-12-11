@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { usePatentStore } from '@/lib/stores/patents';
+import { AI_PROVIDER_PRESETS } from '@/lib/ai/providers';
 import { useIsHydrated } from '@/lib/hooks/use-hydrated';
 import { ApiKeyPopover } from '@/components/api-key-popover';
 import {
@@ -17,7 +18,7 @@ import {
 export function SiteHeader() {
   const pathname = usePathname();
   const savedCount = usePatentStore((s) => s.savedPatents.length);
-  const hasKey = usePatentStore((s) => Boolean(s.apiKey));
+  const aiConfig = usePatentStore((s) => s.aiConfig);
   const [keyOpen, setKeyOpen] = useState(false);
   const mounted = useIsHydrated();
 
@@ -31,7 +32,9 @@ export function SiteHeader() {
   const isSaved = pathname.startsWith('/saved');
   const isSolver = pathname.startsWith('/solve');
   const displaySavedCount = mounted ? savedCount : 0;
-  const displayHasKey = mounted ? hasKey : false;
+  const displayHasKey = mounted ? Boolean(aiConfig?.apiKey) : false;
+  const activeProviderShort =
+    mounted && aiConfig ? AI_PROVIDER_PRESETS[aiConfig.provider].shortLabel : 'AI Key';
 
   return (
     <>
@@ -114,7 +117,7 @@ export function SiteHeader() {
               >
                 <KeyIcon size={13} />
                 <span className="hidden sm:inline">
-                  {displayHasKey ? 'AI Key · Active' : 'AI Key · Optional'}
+                  {displayHasKey ? `${activeProviderShort} · Active` : 'AI Key · Optional'}
                 </span>
                 <span className="sm:hidden">{displayHasKey ? 'Key On' : 'Key'}</span>
               </button>

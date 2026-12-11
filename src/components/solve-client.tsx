@@ -3,13 +3,15 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { extractSearchTerms, findPatentsForProblem } from '@/lib/api/anthropic';
+import { extractSearchTerms, findPatentsForProblem } from '@/lib/api/ai';
+import { AI_PROVIDER_PRESETS, getResolvedModel } from '@/lib/ai/providers';
 import { searchCatalogForSolver } from '@/lib/api/nasa';
 import { interleavePatentBatches } from '@/lib/server/catalog-query';
 import { normalizeNasaImageUrl } from '@/lib/utils/text';
 import { usePatentStore } from '@/lib/stores/patents';
 import { useIsHydrated } from '@/lib/hooks/use-hydrated';
 import type { Patent, ProblemSolution, PatentMatch } from '@/types';
+import { AiKeyForm } from '@/components/ai-key-form';
 import { ClockIcon, HourglassIcon, KeyIcon } from '@/components/icons';
 
 const EXAMPLE_PROMPTS = [
@@ -96,11 +98,12 @@ function MatchRow({ patent, match }: { patent: Patent; match: PatentMatch }) {
 export function SolveClient() {
   const store = usePatentStore();
   const mounted = useIsHydrated();
-  const hasKey = mounted && Boolean(store.apiKey);
+  const aiConfig = mounted ? store.aiConfig : null;
+  const hasKey = Boolean(aiConfig?.apiKey);
+  const activePreset = aiConfig ? AI_PROVIDER_PRESETS[aiConfig.provider] : null;
+  const activeModel = aiConfig ? getResolvedModel(aiConfig) : '';
   const history = mounted ? store.problemHistory : [];
 
-  const [inlineKey, setInlineKey] = useState('');
-  const [keyError, setKeyError] = useState<string | null>(null);
   const [problemInput, setProblemInput] = useState('');
   const [submittedProblem, setSubmittedProblem] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -110,29 +113,17 @@ export function SolveClient() {
   const [error, setError] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
 
-  const connectInlineKey = () => {
-    const trimmed = inlineKey.trim();
-    if (!trimmed.startsWith('sk-ant-')) {
-      setKeyError('Anthropic API keys start with sk-ant-');
-      return;
-    }
-    store.setApiKey(trimmed);
-    setInlineKey('');
-    setKeyError(null);
-    setError(null);
-  };
-
   const runSearch = async () => {
     const problem = problemInput.trim();
     if (!problem || isSearching) return;
-    if (!store.apiKey) {
-      setKeyError('Connect a Claude API key in the banner above to run Problem Solver.');
+    if (!store.aiConfig?.apiKey) {
+      setError('Connect an AI API key in the banner above to run Problem Solver.');
       return;
     }
 
+    const activeConfig = store.aiConfig;
     setIsSearching(true);
     setError(null);
-    setKeyError(null);
     setSolution(null);
     setMatchedPatents([]);
     setShowHistory(false);
@@ -140,7 +131,7 @@ export function SolveClient() {
 
     try {
       setPhase('Extracting technical search keywords…');
-      const keywords = await extractSearchTerms(problem, store.apiKey);
+      const keywords = await extractSearchTerms(problem, activeConfig);
 
       setPhase('Searching 600+ NASA patents…');
       const batches = await Promise.all(
@@ -162,7 +153,7 @@ export function SolveClient() {
       }
 
       setPhase('Ranking top patent matches…');
-      const result = await findPatentsForProblem(problem, candidates, store.apiKey);
+      const result = await findPatentsForProblem(problem, candidates, activeConfig);
       setSolution(result);
       store.addProblemEntry({ problem, solution: result, matchedPatents: candidates });
     } catch (e) {
@@ -186,7 +177,7 @@ export function SolveClient() {
       <div className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b-[1.5px] border-[var(--ink)] mb-6">
         <div>
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--red)] mb-2">
-            Optional Power-User Tool · Bring Your Own Claude Key
+            Optional Power-User Tool · Bring Your Own AI Key
           </p>
           <h1 className="font-[family-name:var(--font-display)] text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[var(--ink)] leading-none">
             Engineering Problem Solver
@@ -216,7 +207,7 @@ export function SolveClient() {
         </div>
       </div>
 
-      {/* Upfront Honest BYOK Status Banner (zero surprise dead-end error walls!) */}
+      {/* Provider-Agnostic BYOK Status Banner */}
       <section
         className={`border-[1.5px] p-4 sm:p-5 mb-6 ${
           hasKey
@@ -225,71 +216,48 @@ export function SolveClient() {
         }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <p className="font-[family-name:var(--font-display)] text-[15px] font-bold text-[var(--ink)] flex items-center gap-2">
-              <KeyIcon size={15} />
-              {hasKey
-                ? 'Claude API Key active for this session'
-                : 'Optional feature — add your own Claude API key to run AI matching'}
+          <div className="space-y-1 min-w-0">
+            <p className="font-[family-name:var(--font-display)] text-[15px] font-bold text-[var(--ink)] flex items-start gap-2">
+              <span className="shrink-0 mt-[3px]" aria-hidden="true">
+                <KeyIcon size={15} />
+              </span>
+              <span>
+                {hasKey && activePreset
+                  ? `${activePreset.label} connected for this session`
+                  : 'Optional feature — connect any AI API key to run problem matching'}
+              </span>
             </p>
             <p className="text-xs sm:text-[13px] text-[var(--ink-soft)] leading-relaxed">
-              {hasKey
-                ? 'Your key is held strictly in browser memory (cleared on refresh). Describe your technical challenge below.'
-                : 'You can browse and search all 600+ NASA patents free in the Catalog without a key. Paste an Anthropic key right here if you want AI problem matching.'}
+              {hasKey && activePreset
+                ? `Model: ${activeModel}. Held strictly in browser memory (cleared on refresh). Describe your technical challenge below.`
+                : 'You can browse and search all 600+ NASA patents free in the Catalog without a key. Paste a key from OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, xAI, DeepSeek, Mistral, or any OpenAI-compatible API.'}
             </p>
           </div>
 
           {hasKey ? (
             <button
               type="button"
-              onClick={() => store.clearApiKey()}
+              onClick={() => store.clearAiConfig()}
               className="font-mono text-[11px] uppercase underline text-[var(--ink)] hover:text-[var(--red)] shrink-0"
             >
               Disconnect Key
             </button>
           ) : (
-            <a
-              href="https://console.anthropic.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-mono text-[11px] uppercase underline text-[var(--navy)] shrink-0"
-            >
-              Get Key at Anthropic ↗
-            </a>
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] px-2 py-0.5 border border-[var(--amber-border)]/60 bg-[var(--surface)] text-[var(--amber-ink)] shrink-0">
+              Any Provider · Memory Only
+            </span>
           )}
         </div>
 
         {!hasKey && (
-          <div className="mt-3.5 flex flex-col sm:flex-row gap-2">
-            <label htmlFor="solver-key-input" className="sr-only">
-              Anthropic API Key
-            </label>
-            <input
-              id="solver-key-input"
-              type="password"
-              value={inlineKey}
-              onChange={(e) => {
-                setInlineKey(e.target.value);
-                if (keyError) setKeyError(null);
-              }}
-              onKeyDown={(e) => e.key === 'Enter' && connectInlineKey()}
-              placeholder="sk-ant-api03-..."
-              autoComplete="off"
-              className="flex-1 border-[1.5px] border-[var(--ink)] bg-[var(--surface)] px-3 py-2 font-mono text-xs text-[var(--ink)]"
+          <div className="mt-3.5">
+            <AiKeyForm
+              idPrefix="solver-banner"
+              variant="banner"
+              submitLabel="Connect Key"
+              onConnected={() => setError(null)}
             />
-            <button
-              type="button"
-              onClick={connectInlineKey}
-              disabled={!inlineKey.trim()}
-              className="bg-[var(--ink)] hover:bg-[#262A30] text-white px-4 py-2 font-mono text-xs font-semibold uppercase tracking-[0.05em] border-[1.5px] border-[var(--ink)] transition-colors disabled:opacity-100 disabled:bg-[var(--mat)] disabled:text-[var(--muted)] disabled:border-[var(--rule)] disabled:hover:bg-[var(--mat)] disabled:cursor-not-allowed"
-            >
-              Connect Key
-            </button>
           </div>
-        )}
-
-        {keyError && (
-          <p className="mt-2 font-mono text-xs text-[var(--red)]">{keyError}</p>
         )}
       </section>
 
@@ -381,7 +349,7 @@ export function SolveClient() {
             ? phase
             : hasKey
               ? 'Match NASA Patents →'
-              : 'Connect Claude API Key Above to Run'}
+              : 'Connect an AI API Key Above to Run'}
         </button>
       </section>
 

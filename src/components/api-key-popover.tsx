@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { usePatentStore } from '@/lib/stores/patents';
+import { AI_PROVIDER_PRESETS, getResolvedModel, maskApiKey } from '@/lib/ai/providers';
+import { AiKeyForm } from '@/components/ai-key-form';
 import { EyeIcon, EyeOffIcon, CloseIcon } from '@/components/icons';
 
 interface ApiKeyPopoverProps {
@@ -11,16 +13,14 @@ interface ApiKeyPopoverProps {
 
 export function ApiKeyPopover({ open, onClose }: ApiKeyPopoverProps) {
   const store = usePatentStore();
-  const [input, setInput] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  const hasKey = Boolean(store.apiKey);
-  const maskedKey =
-    store.apiKey.length > 12
-      ? `${store.apiKey.slice(0, 10)}…${store.apiKey.slice(-4)}`
-      : '•'.repeat(store.apiKey.length);
+  const aiConfig = store.aiConfig;
+  const hasKey = Boolean(aiConfig?.apiKey);
+  const activePreset = aiConfig ? AI_PROVIDER_PRESETS[aiConfig.provider] : null;
+  const activeModel = aiConfig ? getResolvedModel(aiConfig) : '';
 
   useEffect(() => {
     if (!open) return;
@@ -48,21 +48,9 @@ export function ApiKeyPopover({ open, onClose }: ApiKeyPopoverProps) {
 
   if (!open) return null;
 
-  const handleSave = () => {
-    const trimmed = input.trim();
-    if (!trimmed) return;
-    if (!trimmed.startsWith('sk-ant-')) {
-      setFeedback('Anthropic keys start with sk-ant-');
-      return;
-    }
-    store.setApiKey(trimmed);
-    setInput('');
-    setFeedback('Key active for this browser session.');
-  };
-
   const handleClearData = () => {
     store.clearAllData();
-    store.clearApiKey();
+    store.clearAiConfig();
     setShowKey(false);
     setFeedback('Cleared saved patents, history, and session key.');
   };
@@ -77,12 +65,12 @@ export function ApiKeyPopover({ open, onClose }: ApiKeyPopoverProps) {
     <div
       ref={panelRef}
       role="dialog"
-      aria-label="Optional Claude API Key settings"
-      className="absolute right-0 top-[calc(100%+10px)] z-50 w-[min(340px,calc(100vw-2rem))] bg-[var(--surface)] border-2 border-[var(--ink)] p-4 shadow-[6px_6px_0_rgba(17,19,21,0.14)] text-left"
+      aria-label="Optional AI API Key settings"
+      className="absolute right-0 top-[calc(100%+10px)] z-50 w-[min(360px,calc(100vw-2rem))] bg-[var(--surface)] border-2 border-[var(--ink)] p-4 shadow-[6px_6px_0_rgba(17,19,21,0.14)] text-left"
     >
       <div className="flex items-start justify-between gap-2 mb-1.5">
         <h3 className="font-[family-name:var(--font-display)] text-sm font-bold uppercase tracking-[0.04em] text-[var(--ink)]">
-          Optional Claude API Key
+          Optional AI API Key
         </h3>
         <button
           type="button"
@@ -95,14 +83,21 @@ export function ApiKeyPopover({ open, onClose }: ApiKeyPopoverProps) {
       </div>
 
       <p className="text-xs leading-relaxed text-[var(--muted)] mb-3">
-        All 615 NASA patents, filters, and licensing links work without a key. Add your own Anthropic key only if you want AI commercial briefs or Problem Solver.
+        All 600+ NASA patents, filters, and licensing links work free without a key. Connect any provider key (OpenAI, Anthropic, Gemini, OpenRouter, Groq, or custom) for AI briefs and Problem Solver.
       </p>
 
-      {hasKey ? (
+      {hasKey && aiConfig && activePreset ? (
         <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 bg-[var(--green-bg)] border border-[var(--green-ink)]/35 font-mono text-[10.5px] text-[var(--green-ink)]">
+            <span className="font-semibold uppercase">{activePreset.label}</span>
+            <span className="truncate max-w-[180px]" title={activeModel}>
+              {activeModel}
+            </span>
+          </div>
+
           <div className="flex items-center gap-1.5">
             <code className="flex-1 bg-[var(--paper)] border border-[var(--rule)] px-2.5 py-2 font-mono text-xs text-[var(--ink)] truncate">
-              {showKey ? store.apiKey : maskedKey}
+              {showKey ? aiConfig.apiKey : maskApiKey(aiConfig.apiKey)}
             </code>
             <button
               type="button"
@@ -116,7 +111,7 @@ export function ApiKeyPopover({ open, onClose }: ApiKeyPopoverProps) {
           <button
             type="button"
             onClick={() => {
-              store.clearApiKey();
+              store.clearAiConfig();
               setShowKey(false);
               setFeedback('Session key removed.');
             }}
@@ -126,42 +121,12 @@ export function ApiKeyPopover({ open, onClose }: ApiKeyPopoverProps) {
           </button>
         </div>
       ) : (
-        <div className="space-y-2">
-          <label htmlFor="header-api-key-input" className="sr-only">
-            Anthropic API Key
-          </label>
-          <input
-            id="header-api-key-input"
-            type="password"
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value);
-              if (feedback) setFeedback(null);
-            }}
-            onKeyDown={(e) => e.key === 'Enter' && handleSave()}
-            placeholder="sk-ant-api03-..."
-            autoComplete="off"
-            className="w-full border-[1.5px] border-[var(--ink)] bg-[var(--paper)] px-3 py-2 font-mono text-xs text-[var(--ink)] placeholder:text-[var(--muted)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--red)]/25"
-          />
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={!input.trim()}
-              className="flex-1 bg-[var(--ink)] text-white py-2 px-3 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] hover:bg-[#262A30] disabled:opacity-40 transition-colors"
-            >
-              Use Key
-            </button>
-            <a
-              href="https://console.anthropic.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="border-[1.5px] border-[var(--ink)] bg-[var(--surface)] py-2 px-2.5 font-mono text-[11px] text-[var(--ink)] hover:bg-[var(--mat)] whitespace-nowrap"
-            >
-              Get Key ↗
-            </a>
-          </div>
-        </div>
+        <AiKeyForm
+          idPrefix="header-popover"
+          variant="compact"
+          submitLabel="Use Key"
+          onFeedback={setFeedback}
+        />
       )}
 
       {feedback && (
@@ -174,7 +139,7 @@ export function ApiKeyPopover({ open, onClose }: ApiKeyPopoverProps) {
           type="button"
           onClick={handleClearData}
           disabled={!hasLocalData}
-          className="text-[var(--red)] underline disabled:opacity-40 disabled:no-underline shrink-0"
+          className="text-[var(--red)] underline disabled:opacity-100 disabled:text-[var(--muted)] disabled:no-underline disabled:cursor-not-allowed shrink-0"
         >
           Clear Data
         </button>

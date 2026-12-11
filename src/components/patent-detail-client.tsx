@@ -4,11 +4,13 @@ import { useState, lazy, Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import type { EnrichedPatentDetail, Patent, BusinessAnalysis } from '@/types';
-import { analyzePatent } from '@/lib/api/anthropic';
+import { analyzePatent } from '@/lib/api/ai';
+import type { AiSessionConfig } from '@/lib/ai/providers';
 import { usePatentStore } from '@/lib/stores/patents';
 import { useIsHydrated } from '@/lib/hooks/use-hydrated';
 import { clampIndex } from '@/lib/utils/text';
 import { ImageLightbox } from '@/components/image-lightbox';
+import { AiKeyForm } from '@/components/ai-key-form';
 import { KeyIcon, ShareIcon, HourglassIcon } from '@/components/icons';
 
 const BusinessAnalysisModal = lazy(() =>
@@ -66,7 +68,6 @@ export function PatentDetailClient({ detail, returnQuery }: PatentDetailClientPr
 
   // Optional BYOK AI state
   const [showKeyInline, setShowKeyInline] = useState(false);
-  const [inlineKeyInput, setInlineKeyInput] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<BusinessAnalysis | null>(null);
@@ -106,7 +107,7 @@ export function PatentDetailClient({ detail, returnQuery }: PatentDetailClientPr
 
   const isSaved =
     mounted && store.savedPatents.some((p) => p.caseNumber === detail.caseNumber);
-  const hasKey = mounted && Boolean(store.apiKey);
+  const hasKey = mounted && Boolean(store.aiConfig?.apiKey);
 
   const toggleSave = () => {
     if (isSaved) store.removePatent(patentForStore);
@@ -123,11 +124,11 @@ export function PatentDetailClient({ detail, returnQuery }: PatentDetailClientPr
     }
   };
 
-  const runAnalysisWithKey = async (keyToUse: string) => {
+  const runAnalysisWithConfig = async (configToUse: AiSessionConfig) => {
     setIsAnalyzing(true);
     setAnalysisError(null);
     try {
-      const result = await analyzePatent(patentForStore, keyToUse);
+      const result = await analyzePatent(patentForStore, configToUse);
       setAnalysis(result);
       store.addAnalysisEntry(patentForStore, result);
       setShowAnalysisModal(true);
@@ -144,23 +145,12 @@ export function PatentDetailClient({ detail, returnQuery }: PatentDetailClientPr
       setShowAnalysisModal(true);
       return;
     }
-    if (!store.apiKey) {
+    if (!store.aiConfig?.apiKey) {
       setShowKeyInline((v) => !v);
       setAnalysisError(null);
       return;
     }
-    void runAnalysisWithKey(store.apiKey);
-  };
-
-  const handleInlineKeySubmit = () => {
-    const trimmed = inlineKeyInput.trim();
-    if (!trimmed.startsWith('sk-ant-')) {
-      setAnalysisError('Anthropic API keys start with sk-ant-');
-      return;
-    }
-    store.setApiKey(trimmed);
-    setInlineKeyInput('');
-    void runAnalysisWithKey(trimmed);
+    void runAnalysisWithConfig(store.aiConfig);
   };
 
   const paragraphs = detail.fullDescription
@@ -516,40 +506,19 @@ export function PatentDetailClient({ detail, returnQuery }: PatentDetailClientPr
               </button>
 
               {showKeyInline && !hasKey && (
-                <div className="mt-2.5 p-3 bg-[var(--paper)] border border-[var(--rule)] space-y-2">
+                <div className="mt-2.5 p-3 bg-[var(--paper)] border border-[var(--rule)] space-y-2.5">
                   <p className="text-xs text-[var(--muted)] leading-relaxed">
-                    Paste your Anthropic API key to generate business ideas, competitors, roadmap, and cost ranges. Held in browser memory for this session only.
+                    Connect any AI API key (OpenAI, Anthropic, Gemini, OpenRouter, Groq, or custom) to generate business ideas, competitors, roadmap, and cost ranges. Held in browser memory for this session only.
                   </p>
-                  <input
-                    type="password"
-                    value={inlineKeyInput}
-                    onChange={(e) => {
-                      setInlineKeyInput(e.target.value);
-                      if (analysisError) setAnalysisError(null);
+                  <AiKeyForm
+                    idPrefix="detail-inline"
+                    variant="compact"
+                    submitLabel="Connect & Analyze"
+                    disabled={isAnalyzing}
+                    onConnected={(cfg) => {
+                      void runAnalysisWithConfig(cfg);
                     }}
-                    onKeyDown={(e) => e.key === 'Enter' && handleInlineKeySubmit()}
-                    placeholder="sk-ant-api03-..."
-                    autoComplete="off"
-                    className="w-full border border-[var(--ink)] bg-[var(--surface)] px-2.5 py-1.5 font-mono text-xs"
                   />
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleInlineKeySubmit}
-                      disabled={!inlineKeyInput.trim() || isAnalyzing}
-                      className="flex-1 bg-[var(--ink)] text-white py-1.5 px-2.5 font-mono text-[10.5px] font-semibold uppercase disabled:opacity-40"
-                    >
-                      Connect &amp; Analyze
-                    </button>
-                    <a
-                      href="https://console.anthropic.com/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-mono text-[10.5px] text-[var(--navy)] underline shrink-0"
-                    >
-                      Get Key ↗
-                    </a>
-                  </div>
                 </div>
               )}
 

@@ -3,33 +3,21 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePatentStore } from '@/lib/stores/patents';
+import { AI_PROVIDER_PRESETS, getResolvedModel, maskApiKey } from '@/lib/ai/providers';
 import { useIsHydrated } from '@/lib/hooks/use-hydrated';
+import { AiKeyForm } from '@/components/ai-key-form';
 import { EyeIcon, EyeOffIcon, KeyIcon } from '@/components/icons';
 
 export function SettingsClient() {
   const store = usePatentStore();
   const mounted = useIsHydrated();
-  const [keyInput, setKeyInput] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const hasKey = mounted && Boolean(store.apiKey);
-  const maskedKey =
-    store.apiKey.length > 12
-      ? `${store.apiKey.slice(0, 10)}…${store.apiKey.slice(-4)}`
-      : '•'.repeat(store.apiKey.length);
-
-  const saveKey = () => {
-    const trimmed = keyInput.trim();
-    if (!trimmed) return;
-    if (!trimmed.startsWith('sk-ant-')) {
-      setFeedback('Anthropic keys start with sk-ant-');
-      return;
-    }
-    store.setApiKey(trimmed);
-    setKeyInput('');
-    setFeedback('Session key active.');
-  };
+  const aiConfig = mounted ? store.aiConfig : null;
+  const hasKey = Boolean(aiConfig?.apiKey);
+  const activePreset = aiConfig ? AI_PROVIDER_PRESETS[aiConfig.provider] : null;
+  const activeModel = aiConfig ? getResolvedModel(aiConfig) : '';
 
   const hasLocalData =
     mounted &&
@@ -52,21 +40,34 @@ export function SettingsClient() {
         </p>
       </div>
 
-      {/* Session API Key */}
+      {/* Session API Key (Provider-Agnostic) */}
       <section className="bg-[var(--surface)] border-[1.5px] border-[var(--ink)] p-5 space-y-3">
         <h2 className="font-[family-name:var(--font-display)] font-bold text-base flex items-center gap-2">
           <KeyIcon size={16} />
-          <span>Optional Claude API Key</span>
+          <span>Optional AI API Key (Any Provider)</span>
         </h2>
         <p className="text-xs leading-relaxed text-[var(--muted)]">
-          Held strictly in browser memory for this session only (never saved to local storage) and cleared automatically on page reload for your security.
+          Bring your own key from OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, xAI, DeepSeek, Mistral, or any OpenAI-compatible HTTPS API. Held strictly in browser memory for this session only (never saved to local storage) and cleared automatically on page reload.
         </p>
 
-        {hasKey ? (
+        {hasKey && aiConfig && activePreset ? (
           <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--green-bg)] border border-[var(--green-ink)]/35 font-mono text-xs text-[var(--green-ink)]">
+              <span className="font-semibold uppercase">{activePreset.label}</span>
+              <span className="truncate" title={activeModel}>
+                Model: {activeModel}
+              </span>
+            </div>
+
+            {aiConfig.baseUrl && (
+              <p className="font-mono text-[11px] text-[var(--muted)] truncate" title={aiConfig.baseUrl}>
+                Endpoint: {aiConfig.baseUrl}
+              </p>
+            )}
+
             <div className="flex items-center gap-2">
               <code className="flex-1 bg-[var(--paper)] border border-[var(--rule)] px-3 py-2 font-mono text-xs text-[var(--ink)] truncate">
-                {showKey ? store.apiKey : maskedKey}
+                {showKey ? aiConfig.apiKey : maskApiKey(aiConfig.apiKey)}
               </code>
               <button
                 type="button"
@@ -80,7 +81,7 @@ export function SettingsClient() {
             <button
               type="button"
               onClick={() => {
-                store.clearApiKey();
+                store.clearAiConfig();
                 setShowKey(false);
                 setFeedback('Session key removed.');
               }}
@@ -90,43 +91,18 @@ export function SettingsClient() {
             </button>
           </div>
         ) : (
-          <div className="flex flex-col sm:flex-row gap-2">
-            <input
-              type="password"
-              value={keyInput}
-              onChange={(e) => {
-                setKeyInput(e.target.value);
-                if (feedback) setFeedback(null);
-              }}
-              onKeyDown={(e) => e.key === 'Enter' && saveKey()}
-              placeholder="sk-ant-api03-..."
-              autoComplete="off"
-              className="flex-1 border-[1.5px] border-[var(--ink)] bg-[var(--paper)] px-3 py-2 font-mono text-xs"
-            />
-            <button
-              type="button"
-              onClick={saveKey}
-              disabled={!keyInput.trim()}
-              className="bg-[var(--ink)] hover:bg-[#262A30] text-white px-4 py-2 font-mono text-xs font-semibold uppercase disabled:opacity-40"
-            >
-              Use Key
-            </button>
-          </div>
+          <AiKeyForm
+            idPrefix="settings-page"
+            variant="full"
+            submitLabel="Use Key"
+            onFeedback={setFeedback}
+          />
         )}
 
         {feedback && <p className="font-mono text-xs text-[var(--navy)]">{feedback}</p>}
-
-        <a
-          href="https://console.anthropic.com/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-block font-mono text-xs text-[var(--navy)] underline pt-1"
-        >
-          Get an API key at console.anthropic.com ↗
-        </a>
       </section>
 
-      {/* NASA Resources (Deduplicated!) */}
+      {/* NASA Resources */}
       <section className="bg-[var(--surface)] border border-[var(--rule)] p-5 space-y-2.5 text-sm">
         <h2 className="font-[family-name:var(--font-display)] font-bold text-base">
           NASA Technology Transfer Resources
@@ -169,11 +145,11 @@ export function SettingsClient() {
           type="button"
           onClick={() => {
             store.clearAllData();
-            store.clearApiKey();
+            store.clearAiConfig();
             setFeedback('Cleared all local data.');
           }}
           disabled={!hasLocalData}
-          className="border-[1.5px] border-[var(--red)] text-[var(--red)] hover:bg-[var(--red)] hover:text-white px-3.5 py-2 font-mono text-xs font-semibold uppercase disabled:opacity-35 transition-colors shrink-0"
+          className="border-[1.5px] border-[var(--red)] text-[var(--red)] hover:bg-[var(--red)] hover:text-white px-3.5 py-2 font-mono text-xs font-semibold uppercase disabled:opacity-100 disabled:border-[var(--rule)] disabled:text-[var(--muted)] disabled:hover:bg-transparent disabled:hover:text-[var(--muted)] disabled:cursor-not-allowed transition-colors shrink-0"
         >
           Clear All Data
         </button>

@@ -8,6 +8,7 @@ import type {
   ProblemHistoryEntry,
   BusinessAnalysisHistoryEntry,
 } from '@/types';
+import type { AiSessionConfig } from '@/lib/ai/providers';
 
 interface PatentStore {
   savedPatents: Patent[];
@@ -16,9 +17,9 @@ interface PatentStore {
   clearSavedPatents: () => void;
   isSaved: (patent: Patent) => boolean;
 
-  apiKey: string;
-  setApiKey: (key: string) => void;
-  clearApiKey: () => void;
+  aiConfig: AiSessionConfig | null;
+  setAiConfig: (config: AiSessionConfig) => void;
+  clearAiConfig: () => void;
 
   problemHistory: ProblemHistoryEntry[];
   addProblemEntry: (entry: Omit<ProblemHistoryEntry, 'id' | 'date'>) => void;
@@ -49,9 +50,9 @@ export const usePatentStore = create<PatentStore>()(
       clearSavedPatents: () => set({ savedPatents: [] }),
       isSaved: (patent) => get().savedPatents.some((p) => p.caseNumber === patent.caseNumber),
 
-      apiKey: '',
-      setApiKey: (key) => set({ apiKey: key }),
-      clearApiKey: () => set({ apiKey: '' }),
+      aiConfig: null,
+      setAiConfig: (config) => set({ aiConfig: config }),
+      clearAiConfig: () => set({ aiConfig: null }),
 
       problemHistory: [],
       addProblemEntry: (entry) =>
@@ -91,8 +92,8 @@ export const usePatentStore = create<PatentStore>()(
     {
       name: 'patent-radar-store',
       partialize: (state) => {
-        const { apiKey: _sessionOnlyKey, ...rest } = state;
-        void _sessionOnlyKey;
+        const { aiConfig: _sessionOnlyAiConfig, ...rest } = state;
+        void _sessionOnlyAiConfig;
         return rest;
       },
     }
